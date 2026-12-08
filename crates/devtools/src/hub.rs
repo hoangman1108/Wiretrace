@@ -262,7 +262,8 @@ fn advertise(port: u16) -> Option<mdns_sd::ServiceDaemon> {
         let info = mdns_sd::ServiceInfo::new(
             BONJOUR_TYPE,
             &format!("mb-devtools on {host}"),
-            &format!("{host}.local."),
+            // Our own host name: announcing the Mac's name makes macOS see a conflict and rename it.
+            &format!("mb-devtools-{host}.local."),
             (),
             port,
             &[("path", "/ingest")][..],
