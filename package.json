@@ -1,0 +1,22 @@
+{
+  "name": "mb-devtools",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "type": "module",
+  "scripts": {
+    "hub": "cargo run --release -p mb-devtools --bin devtools -- hub",
+    "devtools": "cargo run --release -q -p mb-devtools --bin devtools --",
+    "test": "cargo test && bun test packages",
+    "lint": "cargo clippy --all-targets --all-features -- -D warnings && oxlint packages",
+    "fmt": "cargo fmt && oxfmt packages",
+    "typecheck": "tsc --noEmit -p packages/client && tsc --noEmit -p packages/client/test"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.5",
+    "oxfmt": "0.81.0",
+    "oxlint": "1.96.0",
+    "typescript": "7.0.2"
+  }
+}

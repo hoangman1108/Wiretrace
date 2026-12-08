@@ -1,0 +1,10 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "import"],
+  "categories": { "correctness": "error", "suspicious": "error", "perf": "warn" },
+  "rules": {
+    "no-console": "off",
+    "typescript/no-explicit-any": "error"
+  },
+  "ignorePatterns": ["packages/client/src/schema.gen.ts", "target/**"]
+}

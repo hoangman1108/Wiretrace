@@ -1,0 +1,19 @@
+{
+  "semi": false,
+  "useTabs": false,
+  "tabWidth": 2,
+  "printWidth": 120,
+  "singleQuote": false,
+  "trailingComma": "es5",
+  "bracketSpacing": true,
+  "quoteProps": "consistent",
+  "endOfLine": "lf",
+  "insertFinalNewline": true,
+  "sortImports": {
+    "groups": ["side_effect", ["builtin", "external"], "internal", ["parent", "sibling", "index"], "unknown"],
+    "newlinesBetween": true,
+    "ignoreCase": true,
+    "order": "asc"
+  },
+  "ignorePatterns": ["target/**", "node_modules/**", "**/bun.lock", "packages/client/src/schema.gen.ts", ".devtools/**"]
+}
