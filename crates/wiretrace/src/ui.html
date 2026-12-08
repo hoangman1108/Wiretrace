@@ -115,11 +115,23 @@
       }
       .actions { display: flex; gap: 6px; margin: 8px 0; }
       .timeline { font-family: var(--mono); font-size: 12px; }
-      .timeline .row { display: grid; grid-template-columns: 70px 22px 1fr; gap: 6px; padding: 2px 4px; cursor: pointer; border-radius: 4px; }
+      .timeline .row { display: grid; grid-template-columns: 76px 22px 1fr; gap: 6px; padding: 2px 4px; cursor: pointer; border-radius: 4px; }
       .timeline .row:hover { background: var(--panel); }
       .timeline .row.selected { background: var(--select); }
       .timeline .text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .empty { color: var(--muted); padding: 24px; text-align: center; }
+      #mutes { display: flex; gap: 6px; flex-wrap: wrap; flex-shrink: 0; max-width: 100%; }
+      #mutes:empty { display: none; }
+      .chip { white-space: nowrap; font-family: var(--mono); font-size: 12px; padding: 2px 8px; border-radius: 999px; color: var(--muted); }
+      .chip:hover { text-decoration: line-through; }
+      .dur { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+      .bar { height: 4px; border-radius: 2px; background: var(--accent); opacity: 0.6; }
+      .bar.slow { background: var(--warn); }
+      .bar.very-slow { background: var(--bad); }
+      .tabs { display: flex; gap: 0; margin: 12px 0 4px; border-bottom: 1px solid var(--line); }
+      .tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 6px 12px; color: var(--muted); }
+      .tabs button[aria-selected="true"] { border-bottom-color: var(--accent); color: var(--text); }
+      #deleteOld[data-armed] { border-color: var(--bad); color: var(--bad); }
       .note { color: var(--muted); }
     </style>
   </head>
@@ -130,6 +142,7 @@
       <span id="count" class="note"></span>
       <div class="live"><span id="dot" class="dot"></span><span id="liveText">offline</span></div>
       <button id="pause" aria-pressed="false" title="Stop adding new events to the list">Pause</button>
+      <button id="deleteOld" title="Delete every session file except the one shown and connected ones">Delete old sessions</button>
     </header>
     <div class="filters">
       <div role="group" aria-label="Type" id="types">
@@ -142,6 +155,7 @@
       <input id="status" placeholder="status: >=400, 4xx, error" aria-label="Status filter" />
       <select id="socket" aria-label="Socket" hidden></select>
       <input id="search" placeholder="Search URL, message, body" aria-label="Search" />
+      <div id="mutes" aria-label="Muted WebSocket frames"></div>
     </div>
     <main>
       <div id="list">
@@ -151,7 +165,7 @@
           </thead>
           <tbody id="rows"></tbody>
         </table>
-        <div id="empty" class="empty">No events yet. Start the app with the SDK pointed at this hub.</div>
+        <div id="empty" class="empty"></div>
       </div>
       <section id="detail"><div class="empty">Select an event.</div></section>
     </main>
@@ -162,7 +176,20 @@
       const $ = (id) => document.getElementById(id)
       const MAX_ROWS = 3000
 
-      const state = { session: "", events: [], selected: null, paused: false, type: "", status: null, search: "", socket: "" }
+      const MUTES_KEY = "wiretrace.mutes"
+      const state = {
+        session: "",
+        sessions: [],
+        events: [],
+        selected: null,
+        paused: false,
+        type: "",
+        status: null,
+        search: "",
+        socket: "",
+        tab: "response",
+        mutes: new Set(JSON.parse(localStorage.getItem(MUTES_KEY) || "[]")),
+      }
 
       const el = (tag, attrs = {}, ...children) => {
         const node = document.createElement(tag)
@@ -195,7 +222,26 @@
 
       const httpStatus = (e) => (e.response ? e.response.status : null)
 
+      // Frames are grouped by the fields that name a stream, so a busy channel can be muted
+      // as a whole: "↓ channel=book type=update" covers every product's book updates.
+      const TOPIC_FIELDS = ["channel", "type", "event", "op", "topic", "stream", "method", "action"]
+      const topics = new WeakMap()
+      const frameTopic = (e) => {
+        if (e.type !== "ws.frame" || e.data?.kind !== "json") return null
+        if (topics.has(e)) return topics.get(e)
+        const json = e.data.json
+        let topic = null
+        if (json && typeof json === "object" && !Array.isArray(json)) {
+          const named = TOPIC_FIELDS.filter((k) => typeof json[k] === "string").slice(0, 2)
+          const label = named.length ? named.map((k) => `${k}=${json[k]}`).join(" ") : `{${Object.keys(json).slice(0, 4).join(",")}}`
+          topic = `${e.dir === "out" ? "↑" : "↓"} ${label}`
+        }
+        topics.set(e, topic)
+        return topic
+      }
+
       const matches = (e) => {
+        if (state.mutes.size && state.mutes.has(frameTopic(e))) return false
         if (state.type && !(e.type === state.type || e.type.startsWith(state.type + "."))) return false
         if (state.status) {
           if (e.type !== "http" || !state.status(httpStatus(e))) return false
@@ -238,6 +284,23 @@
 
       const startTs = () => state.events[0]?.ts ?? 0
       const relTime = (e) => `+${((e.ts - startTs()) / 1000).toFixed(3)}s`
+      const pad = (n, width = 2) => String(n).padStart(width, "0")
+      const clock = (e) => {
+        const d = new Date(e.ts)
+        return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}`
+      }
+
+      // Log scale, so 50 ms and 5 s are both readable: 10 ms is a sliver, 10 s fills the cell.
+      const durationCell = (ms) => {
+        if (ms == null) return el("td", { class: "num" })
+        const width = Math.max(2, Math.min(48, Math.round((Math.log10(ms + 1) / 4) * 48)))
+        const speed = ms >= 3000 ? " very-slow" : ms >= 1000 ? " slow" : ""
+        return el(
+          "td",
+          { class: "num" },
+          el("div", { class: "dur" }, String(Math.round(ms)), el("span", { class: `bar${speed}`, style: `width:${width}px` }))
+        )
+      }
 
       const typeCell = (e) => {
         if (e.type === "http") {
@@ -254,18 +317,49 @@
         el(
           "tr",
           { "data-id": e.id, class: state.selected === e.id ? "selected" : "", onclick: () => select(e.id) },
-          el("td", { class: "num" }, relTime(e)),
+          el("td", { class: "num", title: relTime(e) }, clock(e)),
           el("td", {}, typeCell(e)),
           el("td", { class: "summary", title: summary(e) }, summary(e)),
-          el("td", { class: "num" }, e.durationMs != null ? Math.round(e.durationMs).toString() : "")
+          durationCell(e.durationMs)
         )
 
       const render = () => {
         const visible = state.events.filter(matches).slice(-MAX_ROWS)
         $("rows").replaceChildren(...visible.map(row))
-        $("empty").hidden = visible.length > 0
+        showEmpty(visible.length)
         $("count").textContent = `${visible.length} / ${state.events.length} events`
         renderSockets()
+        renderMutes()
+      }
+
+      const showEmpty = (visibleCount) => {
+        $("empty").hidden = visibleCount > 0
+        $("empty").textContent = state.events.length
+          ? "No events match the filters."
+          : "No events yet. Start the app with the SDK pointed at this hub."
+      }
+
+      const renderMutes = () => {
+        const counts = new Map([...state.mutes].map((topic) => [topic, 0]))
+        for (const e of state.events) {
+          const topic = frameTopic(e)
+          if (counts.has(topic)) counts.set(topic, counts.get(topic) + 1)
+        }
+        $("mutes").replaceChildren(
+          ...[...counts].map(([topic, count]) =>
+            el("button", { class: "chip", title: "Show these frames again", onclick: () => setMuted(topic, false) }, `${topic} · ${count} hidden`)
+          )
+        )
+      }
+
+      const setMuted = (topic, muted) => {
+        if (muted) state.mutes.add(topic)
+        else state.mutes.delete(topic)
+        localStorage.setItem(MUTES_KEY, JSON.stringify([...state.mutes]))
+        render()
+        if (!state.selected) return
+        select(state.selected)
+        document.querySelector("tbody tr.selected")?.scrollIntoView({ block: "center" })
       }
 
       const renderSockets = () => {
@@ -290,9 +384,10 @@
         const rows = $("rows")
         for (const e of events) if (matches(e)) rows.append(row(e))
         while (rows.childElementCount > MAX_ROWS) rows.firstElementChild.remove()
-        $("empty").hidden = rows.childElementCount > 0
+        showEmpty(rows.childElementCount)
         $("count").textContent = `${rows.childElementCount} / ${state.events.length} events`
         if (events.some((e) => e.type === "ws.connect")) renderSockets()
+        if (state.mutes.size && events.some((e) => state.mutes.has(frameTopic(e)))) renderMutes()
         if (atBottom) list.scrollTop = list.scrollHeight
       }
 
@@ -312,6 +407,90 @@
       const copyButton = (label, text) =>
         el("button", { onclick: () => navigator.clipboard?.writeText(text) }, label)
 
+      const shellQuote = (text) => `'${String(text).replace(/'/g, "'\\''")}'`
+
+      // Redacted headers stay redacted: the command shows "[redacted]" where a secret was.
+      const curlFor = (e) => {
+        const lines = [`curl ${shellQuote(e.url)}`]
+        if (e.method !== "GET") lines.push(`-X ${e.method}`)
+        for (const [k, v] of Object.entries(e.request.headers || {})) lines.push(`-H ${shellQuote(`${k}: ${v}`)}`)
+        const body = e.request.body
+        if (body?.kind === "json") lines.push(`--data-raw ${shellQuote(JSON.stringify(body.json))}`)
+        else if (body?.kind === "text") lines.push(`--data-raw ${shellQuote(body.text)}`)
+        return lines.join(" \\\n  ")
+      }
+
+      const queryTable = (url) => {
+        const query = url.split("#")[0].split("?")[1]
+        if (!query) return null
+        const params = {}
+        for (const pair of query.split("&")) {
+          const [k, v = ""] = pair.split("=")
+          const decode = (x) => {
+            try {
+              return decodeURIComponent(x.replace(/\+/g, " "))
+            } catch {
+              return x
+            }
+          }
+          params[decode(k)] = decode(v)
+        }
+        return [el("h3", {}, "Query"), kvTable(params)]
+      }
+
+      const HTTP_TABS = [
+        ["response", "Response"],
+        ["request", "Request"],
+        ["headers", "Headers"],
+        ["raw", "Raw"],
+      ]
+
+      const httpTab = (e, tab) => {
+        if (tab === "request") return [...(queryTable(e.url) || []), el("h3", {}, "Body"), bodyView(e.request.body)]
+        if (tab === "headers") {
+          const parts = [el("h3", {}, "Request"), kvTable(e.request.headers)]
+          if (e.response) parts.push(el("h3", {}, "Response"), kvTable(e.response.headers))
+          return parts
+        }
+        if (tab === "raw") return [el("pre", {}, JSON.stringify(e, null, 2))]
+        if (!e.response) return [el("pre", { class: "err" }, `${e.error.name}: ${e.error.message}`)]
+        return [bodyView(e.response.body)]
+      }
+
+      const httpDetail = (e) => {
+        const status = httpStatus(e)
+        const panel = el("div", {}, ...httpTab(e, state.tab))
+        const tabs = el(
+          "div",
+          { class: "tabs", role: "tablist" },
+          ...HTTP_TABS.map(([id, label]) =>
+            el(
+              "button",
+              {
+                role: "tab",
+                "aria-selected": String(state.tab === id),
+                onclick: (event) => {
+                  state.tab = id
+                  for (const b of tabs.children) b.setAttribute("aria-selected", String(b === event.currentTarget))
+                  panel.replaceChildren(...httpTab(e, id))
+                },
+              },
+              label
+            )
+          )
+        )
+        return [
+          el(
+            "div",
+            { class: "meta" },
+            el("span", { class: status === null ? "err" : `s${Math.floor(status / 100)}` }, status === null ? `${e.error.name}: ${e.error.message}` : `${status} ${e.response.statusText || ""}`),
+            el("span", {}, `${Math.round(e.durationMs)} ms`)
+          ),
+          tabs,
+          panel,
+        ]
+      }
+
       const socketTimeline = (e) => {
         const events = state.events.filter((x) => x.socketId === e.socketId)
         return el(
@@ -321,7 +500,7 @@
             el(
               "div",
               { class: `row${x.id === e.id ? " selected" : ""}`, onclick: () => select(x.id) },
-              el("span", { class: "note" }, relTime(x)),
+              el("span", { class: "note" }, clock(x).slice(3)),
               el("span", {}, x.type === "ws.frame" ? (x.dir === "out" ? "↑" : "↓") : "•"),
               el("span", { class: "text" }, x.type === "ws.frame" ? preview(x.data) : summary(x))
             )
@@ -330,20 +509,20 @@
       }
 
       const detailFor = (e) => {
+        const actions = [copyButton("Copy id", e.id), copyButton("Copy CLI", `wiretrace show ${e.id}`), copyButton("Copy JSON", JSON.stringify(e, null, 2))]
+        if (e.type === "http") actions.unshift(copyButton("Copy as cURL", curlFor(e)))
+        const topic = frameTopic(e)
+        if (topic) {
+          const muted = state.mutes.has(topic)
+          actions.push(el("button", { title: topic, onclick: () => setMuted(topic, !muted) }, muted ? "Unmute frames like this" : "Mute frames like this"))
+        }
         const parts = [
           el("h2", {}, summary(e)),
-          el("div", { class: "meta" }, el("span", {}, e.type), el("span", {}, e.id), el("span", {}, relTime(e)), el("span", {}, new Date(e.ts).toLocaleTimeString())),
-          el("div", { class: "actions" }, copyButton("Copy id", e.id), copyButton("Copy CLI", `wiretrace show ${e.id}`), copyButton("Copy JSON", JSON.stringify(e, null, 2))),
+          el("div", { class: "meta" }, el("span", {}, e.type), el("span", {}, e.id), el("span", {}, clock(e)), el("span", {}, relTime(e))),
+          el("div", { class: "actions" }, ...actions),
         ]
-        if (e.type === "http") {
-          const status = httpStatus(e)
-          parts.push(
-            el("div", { class: "meta" }, el("span", { class: status === null ? "err" : `s${Math.floor(status / 100)}` }, status === null ? `${e.error.name}: ${e.error.message}` : `${status} ${e.response.statusText || ""}`), el("span", {}, `${Math.round(e.durationMs)} ms`)),
-            el("h3", {}, "Request headers"), kvTable(e.request.headers),
-            el("h3", {}, "Request body"), bodyView(e.request.body)
-          )
-          if (e.response) parts.push(el("h3", {}, "Response headers"), kvTable(e.response.headers), el("h3", {}, "Response body"), bodyView(e.response.body))
-        } else if (e.type.startsWith("ws.")) {
+        if (e.type === "http") return [...parts, ...httpDetail(e)]
+        if (e.type.startsWith("ws.")) {
           if (e.type === "ws.frame") parts.push(el("h3", {}, e.dir === "out" ? "Sent" : "Received"), bodyView(e.data))
           parts.push(el("h3", {}, "Socket timeline"), socketTimeline(e))
         } else if (e.type === "log") {
@@ -365,6 +544,7 @@
 
       const loadSessions = async (keep) => {
         const sessions = await (await fetch(withToken("/api/sessions"))).json()
+        state.sessions = sessions
         const select = $("session")
         select.replaceChildren(
           ...sessions.map((s) =>
@@ -375,6 +555,29 @@
         const wanted = keep && sessions.some((s) => s.id === keep) ? keep : sessions[0]?.id ?? ""
         select.value = wanted
         if (wanted !== state.session) await openSession(wanted)
+      }
+
+      // A reload of the app being watched starts a new session: follow it. Another app's
+      // session only takes over when nothing is selected.
+      const shouldFollow = (id) => {
+        if (id === state.session) return false
+        const appOf = (sid) => {
+          const s = state.sessions.find((x) => x.id === sid)
+          return s ? `${s.app} ${s.platform}` : null
+        }
+        return !state.session || !state.selected || appOf(id) === appOf(state.session)
+      }
+
+      const deleteOldSessions = async () => {
+        const old = state.sessions.filter((s) => s.id !== state.session)
+        let kept = 0
+        for (const s of old) {
+          const response = await fetch(withToken(`/api/sessions/${encodeURIComponent(s.id)}`), { method: "DELETE" })
+          if (!response.ok) kept += 1
+        }
+        await loadSessions(state.session)
+        $("deleteOld").textContent = kept ? `${kept} still connected, kept` : "Delete old sessions"
+        if (kept) setTimeout(() => ($("deleteOld").textContent = "Delete old sessions"), 3000)
       }
 
       const openSession = async (id) => {
@@ -401,9 +604,11 @@
         socket.onmessage = async (message) => {
           const data = JSON.parse(message.data)
           if (data.t === "session") {
-            // Follow a newly started session only when nothing else is being looked at.
-            const follow = !state.selected
-            await loadSessions(follow ? data.sessionId : state.session)
+            await loadSessions(state.session)
+            if (shouldFollow(data.sessionId)) {
+              $("session").value = data.sessionId
+              await openSession(data.sessionId)
+            }
           } else if (data.t === "events") {
             const mine = data.events.filter((e) => e.sessionId === state.session)
             if (mine.length) append(mine)
@@ -435,6 +640,25 @@
       $("search").addEventListener("input", (event) => {
         state.search = event.target.value.trim().toLowerCase()
         render()
+      })
+      // Two clicks, so one stray click never deletes anything.
+      $("deleteOld").addEventListener("click", (event) => {
+        const button = event.currentTarget
+        const count = state.sessions.filter((s) => s.id !== state.session).length
+        if (!count) return
+        if (button.dataset.armed === undefined) {
+          button.dataset.armed = ""
+          button.textContent = `Delete ${count} older? Click again`
+          setTimeout(() => {
+            if (button.dataset.armed === undefined) return
+            delete button.dataset.armed
+            button.textContent = "Delete old sessions"
+          }, 4000)
+          return
+        }
+        delete button.dataset.armed
+        button.textContent = "Deleting..."
+        deleteOldSessions()
       })
       $("pause").addEventListener("click", (event) => {
         state.paused = !state.paused

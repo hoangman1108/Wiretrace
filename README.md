@@ -114,9 +114,10 @@ claude mcp add wiretrace -- ~/.cargo/bin/wiretrace --dir "$PWD/.wiretrace" mcp
 - Redaction happens in the SDK, before anything leaves the device. Raw secrets never reach the
   hub or the JSONL files.
 - `/ingest` accepts any peer, so devices on the LAN can send.
-- Reads (UI, `/live`, `/api/*`) are allowed from loopback with a `localhost` Host header, or
-  with the per-run token the hub prints. Cross-origin browser requests are refused, which also
-  blocks DNS rebinding.
+- Reads and session deletes (UI, `/live`, `/api/*`) are allowed from loopback with a `localhost`
+  Host header, or with the per-run token the hub prints. Cross-origin browser requests are
+  refused, which also blocks DNS rebinding. `DELETE /api/sessions/<id>` refuses a session whose
+  app is still connected.
 - The SDK is only added to development builds; production bundles do not contain it.
 
 ## Develop

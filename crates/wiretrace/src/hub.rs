@@ -12,7 +12,7 @@ use axum::extract::{ConnectInfo, Path, Query, Request, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{Html, IntoResponse, Response};
-use axum::routing::get;
+use axum::routing::{delete, get};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
@@ -83,6 +83,7 @@ pub fn router(state: Arc<HubState>) -> Router {
         .route("/", get(|| async { Html(UI_HTML) }))
         .route("/live", get(live))
         .route("/api/sessions", get(api_sessions))
+        .route("/api/sessions/{id}", delete(api_delete_session))
         .route("/api/sessions/{id}/events", get(api_session_events))
         .route("/api/events/{id}", get(api_event))
         .route_layer(middleware::from_fn_with_state(
@@ -413,6 +414,29 @@ async fn api_session_events(
         .saturating_sub(query.limit.unwrap_or(DEFAULT_EVENT_LIMIT));
     let events = events.split_off(skip);
     Ok(axum::Json(events).into_response())
+}
+
+/// Deletes a session file, unless an app is still connected to it.
+async fn api_delete_session(
+    State(state): State<Arc<HubState>>,
+    Path(id): Path<String>,
+) -> Result<Response, ApiError> {
+    let mut writers = state.writers.lock().await;
+    // The map holds one reference; an ingest connection holds the other.
+    if writers
+        .get(&id)
+        .is_some_and(|writer| Arc::strong_count(writer) > 1)
+    {
+        return Err(ApiError(
+            StatusCode::CONFLICT,
+            format!("session {id} is still connected"),
+        ));
+    }
+    writers.remove(&id);
+    store::delete_session(&state.dir, &id)
+        .await
+        .map_err(|e| not_found(&e))?;
+    Ok(StatusCode::NO_CONTENT.into_response())
 }
 
 async fn api_event(

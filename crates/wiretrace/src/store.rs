@@ -299,6 +299,17 @@ pub async fn read_session(dir: &DataDir, session_id: &str) -> Result<Vec<Value>>
     Ok(parse_lines(&text))
 }
 
+/// Removes a session file.
+///
+/// # Errors
+/// Fails when the id is invalid or the session does not exist.
+pub async fn delete_session(dir: &DataDir, session_id: &str) -> Result<()> {
+    let path = dir.session_file(session_id)?;
+    fs::remove_file(&path)
+        .await
+        .with_context(|| format!("session {session_id} not found at {}", path.display()))
+}
+
 pub fn parse_lines(text: &str) -> Vec<Value> {
     let mut events = Vec::new();
     for (index, line) in text.lines().enumerate() {

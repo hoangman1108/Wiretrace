@@ -101,8 +101,13 @@ async fn wait_for_lines(dir: &tempfile::TempDir, count: usize) -> Vec<Value> {
 }
 
 async fn http_get(address: SocketAddr, path: &str) -> (u16, String) {
+    http(address, "GET", path).await
+}
+
+async fn http(address: SocketAddr, method: &str, path: &str) -> (u16, String) {
     let mut stream = TcpStream::connect(address).await.unwrap();
-    let request = format!("GET {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
+    let request =
+        format!("{method} {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
     stream.write_all(request.as_bytes()).await.unwrap();
     let mut response = String::new();
     stream.read_to_string(&mut response).await.unwrap();
@@ -279,6 +284,33 @@ async fn live_feed_and_read_api() {
     let (status, body) = http_get(address, "/").await;
     assert_eq!(status, 200);
     assert!(body.contains("wiretrace"));
+}
+
+#[tokio::test]
+async fn sessions_are_deleted_once_the_app_disconnects() {
+    let (address, dir) = start_hub().await;
+    let mut app = connect(address, "/ingest").await;
+    hello(&mut app, SESSION).await;
+    let path = format!("/api/sessions/{SESSION}");
+
+    assert_eq!(http(address, "DELETE", &path).await.0, 409);
+
+    app.close(None).await.unwrap();
+    let deleted = async {
+        while http(address, "DELETE", &path).await.0 != 204 {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(5), deleted)
+        .await
+        .expect("deleted after disconnect");
+    assert!(
+        !dir.path()
+            .join(format!("sessions/{SESSION}.jsonl"))
+            .exists()
+    );
+    assert_eq!(http(address, "DELETE", &path).await.0, 404);
+    assert_eq!(http(address, "DELETE", "/api/sessions/..%2Fx").await.0, 404);
 }
 
 #[tokio::test]
