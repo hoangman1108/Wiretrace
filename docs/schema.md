@@ -12,14 +12,14 @@ The source of truth is the Rust crate [`crates/schema`](../crates/schema/src/lib
 
 ## Common fields
 
-| Field | Meaning |
-| --- | --- |
-| `v` | Schema version, `1` |
-| `id` | `<sessionId>.<seq>` |
-| `sessionId` | Session the event belongs to |
-| `seq` | Monotonic per session, `0` is the `session` event |
-| `ts` | Epoch ms on the device clock when it happened (for `http`: request start) |
-| `type` | `session`, `http`, `ws.connect`, `ws.open`, `ws.frame`, `ws.close`, `ws.error`, `log`, `error` |
+| Field       | Meaning                                                                                        |
+| ----------- | ---------------------------------------------------------------------------------------------- |
+| `v`         | Schema version, `1`                                                                            |
+| `id`        | `<sessionId>.<seq>`                                                                            |
+| `sessionId` | Session the event belongs to                                                                   |
+| `seq`       | Monotonic per session, `0` is the `session` event                                              |
+| `ts`        | Epoch ms on the device clock when it happened (for `http`: request start)                      |
+| `type`      | `session`, `http`, `ws.connect`, `ws.open`, `ws.frame`, `ws.close`, `ws.error`, `log`, `error` |
 
 ## Event types
 
