@@ -1,0 +1,91 @@
+import { DevtoolsClient, activeClient, setActiveClient } from "./client"
+import { instrumentConsole } from "./console"
+import { instrumentErrors, recordError } from "./errors"
+import { instrumentFetch } from "./fetch"
+import { runtime } from "./runtime"
+import type { BuildInfo, DeviceInfo, Platform } from "./schema.gen"
+import { type WebSocketClass, socketFactoryFor } from "./transport"
+
+export type * from "./schema.gen"
+export { REDACTED, SCHEMA_VERSION } from "./schema.gen"
+export { wrapWebSocket } from "./websocket"
+export { SDK_VERSION, makeSessionId } from "./client"
+export { Redactor } from "./redact"
+
+export interface DevtoolsOptions {
+  /** The hub's ingest URL, e.g. `ws://192.168.1.5:8099/ingest`. */
+  hubUrl: string
+  /** Short app id: `mobile-nitro`, `mobile`, `www`. */
+  app: string
+  platform: Platform
+  device?: DeviceInfo
+  build?: BuildInfo
+  /** The WebSocket class used to reach the hub. Pass the original class, not a wrapped one. */
+  WebSocket: WebSocketClass
+  /** Wrap `globalThis.fetch` (default true). */
+  fetch?: boolean
+  /** Report console calls (default true). */
+  console?: boolean
+  /** Hook global error handlers where the host has them (default true). */
+  errors?: boolean
+  /** More JSON keys, query params and headers to redact. */
+  redactKeys?: readonly string[]
+  /** HTTP body capture limit in bytes (default 64 KB). */
+  maxBodyBytes?: number
+  /** WebSocket frame capture limit in bytes (default 16 KB). */
+  maxFrameBytes?: number
+  /** Events kept while the hub is unreachable (default 2000). */
+  bufferSize?: number
+}
+
+export interface Devtools {
+  readonly sessionId: string
+  /** Records a caught or fatal error, e.g. from the app's crash handler. */
+  reportError(error: unknown, fatal?: boolean): void
+  /** Restores fetch, console and error handlers and disconnects. */
+  stop(): void
+}
+
+/**
+ * Starts streaming this app's fetch, WebSocket, console and error activity to the hub. Call it once,
+ * in development builds only, before the app creates sockets or sends requests.
+ */
+export const startDevtools = (options: DevtoolsOptions): Devtools => {
+  activeClient()?.stop()
+  const client = new DevtoolsClient({
+    hubUrl: options.hubUrl,
+    app: options.app,
+    platform: options.platform,
+    connect: socketFactoryFor(options.WebSocket),
+    ...(options.device ? { device: options.device } : {}),
+    ...(options.build ? { build: options.build } : {}),
+    ...(options.redactKeys ? { redactKeys: options.redactKeys } : {}),
+    ...(options.maxBodyBytes ? { maxBodyBytes: options.maxBodyBytes } : {}),
+    ...(options.maxFrameBytes ? { maxFrameBytes: options.maxFrameBytes } : {}),
+    ...(options.bufferSize ? { bufferSize: options.bufferSize } : {}),
+  })
+  setActiveClient(client)
+  const current = () => (activeClient() === client ? client : undefined)
+
+  const undo: (() => void)[] = []
+  const originalFetch = runtime.fetch
+  if (options.fetch !== false && originalFetch) {
+    runtime.fetch = instrumentFetch(originalFetch, current)
+    undo.push(() => {
+      runtime.fetch = originalFetch
+    })
+  }
+  if (options.console !== false && runtime.console) undo.push(instrumentConsole(runtime.console, current))
+  if (options.errors !== false) undo.push(instrumentErrors(runtime, current))
+  client.start()
+
+  return {
+    sessionId: client.sessionId,
+    reportError: (error, fatal = false) => recordError(client, error, "manual", fatal),
+    stop: () => {
+      for (let i = undo.length - 1; i >= 0; i--) undo[i]?.()
+      client.stop()
+      if (activeClient() === client) setActiveClient(undefined)
+    },
+  }
+}
