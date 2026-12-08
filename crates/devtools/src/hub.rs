@@ -110,8 +110,9 @@ async fn read_guard(
     }
 }
 
-/// Reads are allowed from loopback, or from the LAN with the hub's token, and
-/// never from a page of another origin (which could otherwise open `/live`).
+/// Reads are allowed from loopback addressed as localhost (a DNS-rebound name
+/// does not count), or from anywhere with the hub's token, and never from a
+/// page of another origin (which could otherwise open `/live`).
 ///
 /// # Errors
 /// Returns the status and message to answer with.
@@ -124,7 +125,8 @@ pub fn authorize_read(
     if !is_same_origin(headers) {
         return Err((StatusCode::FORBIDDEN, "cross-origin request refused"));
     }
-    if peer.to_canonical().is_loopback() || query_has_token(query, token) {
+    let local = peer.to_canonical().is_loopback() && host_is_loopback(headers);
+    if local || query_has_token(query, token) {
         return Ok(());
     }
     Err((
@@ -148,6 +150,20 @@ fn is_same_origin(headers: &HeaderMap) -> bool {
         (Some((_, origin_host)), Some(host)) => origin_host.eq_ignore_ascii_case(host),
         (None, _) | (_, None) => false,
     }
+}
+
+fn host_is_loopback(headers: &HeaderMap) -> bool {
+    let Some(host) = headers
+        .get(header::HOST)
+        .and_then(|host| host.to_str().ok())
+    else {
+        return false;
+    };
+    let name = match host.strip_prefix('[') {
+        Some(bracketed) => bracketed.split(']').next().unwrap_or_default(),
+        None => host.rsplit_once(':').map_or(host, |(name, _)| name),
+    };
+    name.eq_ignore_ascii_case("localhost") || name == "127.0.0.1" || name == "::1"
 }
 
 fn query_has_token(query: Option<&str>, token: &str) -> bool {
@@ -417,8 +433,12 @@ mod tests {
     use super::*;
 
     fn headers(origin: Option<&str>) -> HeaderMap {
+        headers_for("192.168.1.5:8099", origin)
+    }
+
+    fn headers_for(host: &'static str, origin: Option<&str>) -> HeaderMap {
         let mut headers = HeaderMap::new();
-        headers.insert(header::HOST, HeaderValue::from_static("192.168.1.5:8099"));
+        headers.insert(header::HOST, HeaderValue::from_static(host));
         if let Some(origin) = origin {
             headers.insert(header::ORIGIN, HeaderValue::from_str(origin).unwrap());
         }
@@ -430,7 +450,26 @@ mod tests {
 
     #[test]
     fn loopback_reads_without_token() {
-        assert!(authorize_read(LOOPBACK, &headers(None), None, "secret").is_ok());
+        for host in [
+            "localhost:8099",
+            "127.0.0.1:8099",
+            "[::1]:8099",
+            "localhost",
+        ] {
+            assert!(
+                authorize_read(LOOPBACK, &headers_for(host, None), None, "s").is_ok(),
+                "{host}"
+            );
+        }
+    }
+
+    #[test]
+    fn dns_rebound_names_need_the_token() {
+        let origin = Some("http://evil.example:8099");
+        let rebound = headers_for("evil.example:8099", origin);
+        let denied = authorize_read(LOOPBACK, &rebound, None, "secret");
+        assert_eq!(denied.unwrap_err().0, StatusCode::UNAUTHORIZED);
+        assert!(authorize_read(LOOPBACK, &rebound, Some("token=secret"), "secret").is_ok());
     }
 
     #[test]
@@ -450,15 +489,10 @@ mod tests {
 
     #[test]
     fn other_origins_are_refused_even_from_loopback() {
-        let evil = authorize_read(LOOPBACK, &headers(Some("https://evil.example")), None, "t");
+        let local = |origin| headers_for("localhost:8099", Some(origin));
+        let evil = authorize_read(LOOPBACK, &local("https://evil.example"), None, "t");
         assert_eq!(evil.unwrap_err().0, StatusCode::FORBIDDEN);
-        let own = authorize_read(
-            LOOPBACK,
-            &headers(Some("http://192.168.1.5:8099")),
-            None,
-            "t",
-        );
-        assert!(own.is_ok());
+        assert!(authorize_read(LOOPBACK, &local("http://localhost:8099"), None, "t").is_ok());
     }
 
     #[test]
