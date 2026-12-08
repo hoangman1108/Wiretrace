@@ -1,0 +1,82 @@
+# Event schema (v1)
+
+The source of truth is the Rust crate [`crates/schema`](../crates/schema/src/lib.rs) (serde). The TypeScript types the client SDK uses, [`packages/client/src/schema.gen.ts`](../packages/client/src/schema.gen.ts), are generated from it with ts-rs; the `ts_bindings_are_in_sync` test fails when they drift. Regenerate with `UPDATE_TS_BINDINGS=1 cargo test -p mb-devtools-schema`. This page explains the format.
+
+## Storage
+
+- One session = one JS runtime launch of one app (a JS reload starts a new session).
+- Each session is one file: `.devtools/sessions/<sessionId>.jsonl`.
+- Line 1 is the `session` event. Every other line is one event, in `seq` order.
+- `sessionId` is `YYYYMMDD-HHMMSS-<4 random chars>` in device local time, so `ls` sorts sessions by start.
+- Event `id` is `<sessionId>.<seq>`, unique across sessions. The CLI and MCP take this id.
+
+## Common fields
+
+| Field | Meaning |
+| --- | --- |
+| `v` | Schema version, `1` |
+| `id` | `<sessionId>.<seq>` |
+| `sessionId` | Session the event belongs to |
+| `seq` | Monotonic per session, `0` is the `session` event |
+| `ts` | Epoch ms on the device clock when it happened (for `http`: request start) |
+| `type` | `session`, `http`, `ws.connect`, `ws.open`, `ws.frame`, `ws.close`, `ws.error`, `log`, `error` |
+
+## Event types
+
+- `session`: `app`, `platform` (`ios` / `android` / `web`), `device` (`model`, `osVersion`, `simulator`), `build` (`version`, `buildNumber`, `bundle`, `env`), `sdkVersion`. The hub adds `hub.receivedAt` and `hub.remoteAddress`.
+- `http`: one event per request, written when it finishes. `method`, `url`, `request { headers, body }`, then exactly one of `response { status, statusText, headers, body }` or `error { name, message }` (network error, abort, timeout), and `durationMs` (float).
+- `ws.*`: every event of one socket shares `socketId` and `url`.
+  - `ws.connect` (`protocols`): the app constructed the socket.
+  - `ws.open`.
+  - `ws.frame`: `dir` (`in` / `out`), `data` (a Body).
+  - `ws.close`: `code`, `reason`, `wasClean`, `initiator` (`client` / `remote`).
+  - `ws.error`: `message`.
+- `log`: `level` (`debug` / `log` / `info` / `warn` / `error`), `message` (args formatted to one line), `args` (raw args when not all strings).
+- `error`: `name`, `message`, `stack`, `source` (`global` / `promise` / `manual`), `fatal`.
+
+## Body
+
+```ts
+{ size: number, contentType?: string } & (
+  | { kind: "json", json: unknown }                    // complete JSON, parsed and redacted
+  | { kind: "text", text: string, truncated: boolean } // other text, or JSON cut at the limit
+  | { kind: "binary" }                                 // ArrayBuffer, Blob, FormData: size only
+)
+```
+
+- `size` is the UTF-8 byte size before truncation.
+- Text over the limit (default 64 KB for HTTP, 16 KB for WS frames) is cut and `truncated: true`.
+- `kind: "json"` is what lets `devtools tail`, `devtools show` and the MCP filter on body fields.
+
+## Redaction
+
+Done on the device, before anything leaves the app. Values are replaced with `"[redacted]"`.
+
+- Headers: `authorization`, `cookie`, `set-cookie`, `proxy-authorization`, `x-api-key`, and any header whose name contains `token`, `secret` or `session`.
+- URL query params and JSON keys (any depth, in HTTP bodies, WS frames and log args) whose name, ignoring case and `_` / `-`, contains `token`, `secret`, `password`, `passcode`, `authorization`, `cookie`, `signature`, `privatekey`, `mnemonic`, or equals `otp`, `pin`, `seed`, `jwt`, `apikey`. Example: the app socket's `{ "op": "auth", "data": { "access_token": "bearer ..." } }` is stored as `{ "op": "auth", "data": { "access_token": "[redacted]" } }`.
+- Apps can add key names through the SDK option `redactKeys`.
+
+## Wire protocol (app to hub)
+
+WebSocket `ws://<hub-host>:8099/ingest`, JSON text frames.
+
+1. Client sends `{ "t": "hello", "session": <session event> }` on every (re)connect.
+2. Hub replies `{ "t": "welcome", "lastSeq": n }`, the highest seq it stored for that session. On the first hello the hub writes the session line, so `n` is `0` for a new session.
+3. Client drops buffered events with `seq <= lastSeq` and sends the rest as `{ "t": "events", "events": [...] }` batches.
+
+The hub ignores any `seq` it has already written, so resending after a reconnect never duplicates lines. While disconnected the client keeps the newest events in a ring buffer (default 2000) and drops the oldest.
+
+## Versioning
+
+Within `v: 1` fields are only added, never renamed or removed, and serde ignores unknown fields. A new event `type` is also additive: the hub stores any line with a valid envelope (`v`, `id`, `sessionId`, `seq`, `ts`, `type`) as is, and the CLI and MCP show a type they do not know as raw JSON instead of failing. A breaking change bumps `v`.
+
+## Example lines
+
+Kept in [`crates/schema/tests/round_trip.rs`](../crates/schema/tests/round_trip.rs), which checks they parse and serialize back unchanged.
+
+```jsonl
+{"v":1,"id":"20261208-142233-k3f9.0","sessionId":"20261208-142233-k3f9","seq":0,"ts":1765178553000,"type":"session","app":"mobile-nitro","platform":"ios","device":{"model":"iPhone16,1","osVersion":"18.2","simulator":true},"build":{"version":"3.12.0","buildNumber":"412","env":"staging"},"sdkVersion":"0.1.0","hub":{"receivedAt":1765178553120,"remoteAddress":"192.168.1.23"}}
+{"v":1,"id":"20261208-142233-k3f9.7","sessionId":"20261208-142233-k3f9","seq":7,"ts":1765178554210,"type":"http","method":"GET","url":"https://api.example.com/v1/me","request":{"headers":{"authorization":"[redacted]"}},"response":{"status":401,"headers":{"content-type":"application/json"},"body":{"size":26,"contentType":"application/json","kind":"json","json":{"error":"unauthorized"}}},"durationMs":182.4}
+{"v":1,"id":"20261208-142233-k3f9.8","sessionId":"20261208-142233-k3f9","seq":8,"ts":1765178554300,"type":"ws.frame","socketId":"20261208-142233-k3f9.ws1","url":"wss://ws.example.com","dir":"out","data":{"size":64,"kind":"json","json":{"op":"auth","data":{"access_token":"[redacted]"}}}}
+{"v":1,"id":"20261208-142233-k3f9.9","sessionId":"20261208-142233-k3f9","seq":9,"ts":1765178555000,"type":"http","method":"POST","url":"https://api.example.com/v1/orders","request":{"headers":{},"body":{"size":70000,"kind":"text","text":"...","truncated":true}},"error":{"name":"TimeoutError","message":"timeout of 15000ms exceeded"},"durationMs":15001.0}
+```
