@@ -1,1 +1,461 @@
-<!doctype html><title>mb-devtools</title>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>mb-devtools</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #ffffff;
+        --panel: #f6f7f9;
+        --line: #e3e5e9;
+        --text: #1b1e24;
+        --muted: #6b7280;
+        --accent: #2563eb;
+        --select: #e8effd;
+        --ok: #15803d;
+        --warn: #b45309;
+        --bad: #dc2626;
+        --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #111317;
+          --panel: #181b20;
+          --line: #2a2e35;
+          --text: #e6e8eb;
+          --muted: #8b929c;
+          --accent: #6ea0ff;
+          --select: #1f2a3d;
+          --ok: #4ade80;
+          --warn: #fbbf24;
+          --bad: #f87171;
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; margin: 0; }
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        display: grid;
+        grid-template-rows: auto auto 1fr;
+      }
+      header, .filters {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        padding: 8px 12px;
+        border-bottom: 1px solid var(--line);
+        background: var(--panel);
+        flex-wrap: wrap;
+      }
+      header h1 { font-size: 14px; margin: 0 8px 0 0; font-weight: 600; }
+      select, input, button {
+        font: inherit;
+        color: inherit;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 4px 8px;
+      }
+      button { cursor: pointer; }
+      button:hover { border-color: var(--accent); }
+      button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+      input { min-width: 0; }
+      #session { max-width: 440px; }
+      #status { width: 150px; }
+      #search { flex: 1; min-width: 160px; }
+      .live { display: flex; align-items: center; gap: 6px; color: var(--muted); margin-left: auto; }
+      .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--bad); }
+      .dot.on { background: var(--ok); }
+      main { display: grid; grid-template-columns: minmax(380px, 1fr) minmax(360px, 1fr); min-height: 0; }
+      #list { overflow: auto; border-right: 1px solid var(--line); }
+      table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 12px; }
+      thead th {
+        position: sticky;
+        top: 0;
+        background: var(--panel);
+        text-align: left;
+        font-weight: 500;
+        color: var(--muted);
+        padding: 5px 8px;
+        border-bottom: 1px solid var(--line);
+      }
+      tbody tr { cursor: pointer; }
+      tbody tr:hover { background: var(--panel); }
+      tbody tr.selected { background: var(--select); }
+      td { padding: 3px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+      td.summary { overflow: hidden; text-overflow: ellipsis; max-width: 0; width: 100%; }
+      td.num { text-align: right; color: var(--muted); }
+      .badge { display: inline-block; min-width: 58px; color: var(--muted); }
+      .s2 { color: var(--ok); }
+      .s3 { color: var(--accent); }
+      .s4, .warn { color: var(--warn); }
+      .s5, .err, .error { color: var(--bad); }
+      #detail { overflow: auto; padding: 12px 16px; min-width: 0; }
+      #detail h2 { font-size: 13px; font-family: var(--mono); margin: 0 0 4px; word-break: break-all; }
+      #detail h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 16px 0 6px; }
+      .meta { color: var(--muted); font-family: var(--mono); font-size: 12px; display: flex; gap: 12px; flex-wrap: wrap; }
+      .kv { width: 100%; font-family: var(--mono); font-size: 12px; }
+      .kv td { white-space: normal; word-break: break-all; vertical-align: top; }
+      .kv td:first-child { color: var(--muted); width: 1%; white-space: nowrap; }
+      pre {
+        margin: 0;
+        padding: 8px 10px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        font: 12px/1.5 var(--mono);
+        white-space: pre-wrap;
+        word-break: break-all;
+        max-height: 480px;
+        overflow: auto;
+      }
+      .actions { display: flex; gap: 6px; margin: 8px 0; }
+      .timeline { font-family: var(--mono); font-size: 12px; }
+      .timeline .row { display: grid; grid-template-columns: 70px 22px 1fr; gap: 6px; padding: 2px 4px; cursor: pointer; border-radius: 4px; }
+      .timeline .row:hover { background: var(--panel); }
+      .timeline .row.selected { background: var(--select); }
+      .timeline .text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .empty { color: var(--muted); padding: 24px; text-align: center; }
+      .note { color: var(--muted); }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>mb-devtools</h1>
+      <select id="session" aria-label="Session"></select>
+      <span id="count" class="note"></span>
+      <div class="live"><span id="dot" class="dot"></span><span id="liveText">offline</span></div>
+      <button id="pause" aria-pressed="false" title="Stop adding new events to the list">Pause</button>
+    </header>
+    <div class="filters">
+      <div role="group" aria-label="Type" id="types">
+        <button data-type="" aria-pressed="true">All</button>
+        <button data-type="http" aria-pressed="false">HTTP</button>
+        <button data-type="ws" aria-pressed="false">WS</button>
+        <button data-type="log" aria-pressed="false">Log</button>
+        <button data-type="error" aria-pressed="false">Error</button>
+      </div>
+      <input id="status" placeholder="status: >=400, 4xx, error" aria-label="Status filter" />
+      <select id="socket" aria-label="Socket" hidden></select>
+      <input id="search" placeholder="Search URL, message, body" aria-label="Search" />
+    </div>
+    <main>
+      <div id="list">
+        <table>
+          <thead>
+            <tr><th>time</th><th>type</th><th>what</th><th class="num">ms</th></tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <div id="empty" class="empty">No events yet. Start the app with the SDK pointed at this hub.</div>
+      </div>
+      <section id="detail"><div class="empty">Select an event.</div></section>
+    </main>
+    <script>
+      "use strict"
+      const token = new URLSearchParams(location.search).get("token")
+      const withToken = (path) => (token ? `${path}${path.includes("?") ? "&" : "?"}token=${encodeURIComponent(token)}` : path)
+      const $ = (id) => document.getElementById(id)
+      const MAX_ROWS = 3000
+
+      const state = { session: "", events: [], selected: null, paused: false, type: "", status: null, search: "", socket: "" }
+
+      const el = (tag, attrs = {}, ...children) => {
+        const node = document.createElement(tag)
+        for (const [key, value] of Object.entries(attrs)) {
+          if (key === "class") node.className = value
+          else if (key.startsWith("on")) node.addEventListener(key.slice(2), value)
+          else node.setAttribute(key, value)
+        }
+        for (const child of children) if (child != null) node.append(child)
+        return node
+      }
+
+      // Same grammar as `devtools tail --status`: 500, 4xx, >=400, >400, <=299, <300, !=200, error.
+      const parseStatus = (expr) => {
+        const terms = []
+        for (const raw of expr.split(",")) {
+          const term = raw.trim().replace(/\s+/g, "")
+          if (!term) continue
+          let m
+          if (/^error$/i.test(term)) terms.push((s) => s === null)
+          else if ((m = /^(\d)xx$/i.exec(term))) terms.push((s) => s !== null && Math.floor(s / 100) === Number(m[1]))
+          else if ((m = /^(>=|<=|!=|>|<|=)?(\d{3})$/.exec(term))) {
+            const n = Number(m[2])
+            const op = m[1] || "="
+            terms.push((s) => s !== null && ({ ">=": s >= n, "<=": s <= n, "!=": s !== n, ">": s > n, "<": s < n, "=": s === n })[op])
+          } else return undefined
+        }
+        return terms.length ? (s) => terms.some((t) => t(s)) : null
+      }
+
+      const httpStatus = (e) => (e.response ? e.response.status : null)
+
+      const matches = (e) => {
+        if (state.type && !(e.type === state.type || e.type.startsWith(state.type + "."))) return false
+        if (state.status) {
+          if (e.type !== "http" || !state.status(httpStatus(e))) return false
+        }
+        if (state.socket && e.socketId !== state.socket) return false
+        if (state.search && !JSON.stringify(e).toLowerCase().includes(state.search)) return false
+        return true
+      }
+
+      const preview = (body) => {
+        if (!body) return ""
+        if (body.kind === "json") return JSON.stringify(body.json)
+        if (body.kind === "text") return body.text
+        return `<binary ${body.size} bytes>`
+      }
+
+      const summary = (e) => {
+        switch (e.type) {
+          case "http":
+            return `${e.method} ${e.url}`
+          case "ws.connect":
+          case "ws.open":
+            return e.url
+          case "ws.frame":
+            return `${e.dir === "out" ? "↑" : "↓"} ${preview(e.data)}`
+          case "ws.close":
+            return `closed by ${e.initiator}${e.code ? ` code=${e.code}` : ""}${e.reason ? ` ${e.reason}` : ""}`
+          case "ws.error":
+            return e.message
+          case "log":
+            return e.message
+          case "error":
+            return `${e.fatal ? "FATAL " : ""}${e.name}: ${e.message}`
+          case "session":
+            return [e.app, e.platform, e.device?.model, e.build?.version].filter(Boolean).join(" ")
+          default:
+            return JSON.stringify(e)
+        }
+      }
+
+      const startTs = () => state.events[0]?.ts ?? 0
+      const relTime = (e) => `+${((e.ts - startTs()) / 1000).toFixed(3)}s`
+
+      const typeCell = (e) => {
+        if (e.type === "http") {
+          const status = httpStatus(e)
+          const cls = status === null ? "err" : `s${Math.floor(status / 100)}`
+          return el("span", { class: `badge ${cls}` }, status === null ? "ERR" : String(status))
+        }
+        if (e.type === "log") return el("span", { class: `badge ${e.level}` }, e.level)
+        if (e.type === "error" || e.type === "ws.error") return el("span", { class: "badge err" }, e.type)
+        return el("span", { class: "badge" }, e.type)
+      }
+
+      const row = (e) =>
+        el(
+          "tr",
+          { "data-id": e.id, class: state.selected === e.id ? "selected" : "", onclick: () => select(e.id) },
+          el("td", { class: "num" }, relTime(e)),
+          el("td", {}, typeCell(e)),
+          el("td", { class: "summary", title: summary(e) }, summary(e)),
+          el("td", { class: "num" }, e.durationMs != null ? Math.round(e.durationMs).toString() : "")
+        )
+
+      const render = () => {
+        const visible = state.events.filter(matches).slice(-MAX_ROWS)
+        $("rows").replaceChildren(...visible.map(row))
+        $("empty").hidden = visible.length > 0
+        $("count").textContent = `${visible.length} / ${state.events.length} events`
+        renderSockets()
+      }
+
+      const renderSockets = () => {
+        const sockets = new Map()
+        for (const e of state.events) if (e.type === "ws.connect") sockets.set(e.socketId, e.url)
+        const select = $("socket")
+        select.hidden = state.type !== "ws" || sockets.size === 0
+        const options = [el("option", { value: "" }, "All sockets")]
+        for (const [id, url] of sockets) options.push(el("option", { value: id }, `${id.split(".").pop()} ${url}`))
+        select.replaceChildren(...options)
+        select.value = state.socket
+      }
+
+      const append = (events) => {
+        state.events.push(...events)
+        if (state.paused) {
+          $("count").textContent = `${state.events.filter(matches).length} / ${state.events.length} events (paused)`
+          return
+        }
+        const list = $("list")
+        const atBottom = list.scrollTop + list.clientHeight >= list.scrollHeight - 40
+        const rows = $("rows")
+        for (const e of events) if (matches(e)) rows.append(row(e))
+        while (rows.childElementCount > MAX_ROWS) rows.firstElementChild.remove()
+        $("empty").hidden = rows.childElementCount > 0
+        $("count").textContent = `${rows.childElementCount} / ${state.events.length} events`
+        if (events.some((e) => e.type === "ws.connect")) renderSockets()
+        if (atBottom) list.scrollTop = list.scrollHeight
+      }
+
+      const kvTable = (record) => {
+        const entries = Object.entries(record || {})
+        if (!entries.length) return el("div", { class: "note" }, "none")
+        return el("table", { class: "kv" }, ...entries.map(([k, v]) => el("tr", {}, el("td", {}, k), el("td", {}, String(v)))))
+      }
+
+      const bodyView = (body) => {
+        if (!body) return el("div", { class: "note" }, "none")
+        const info = `${body.size} bytes${body.contentType ? ` · ${body.contentType}` : ""}${body.truncated ? " · truncated" : ""}`
+        const text = body.kind === "json" ? JSON.stringify(body.json, null, 2) : body.kind === "text" ? body.text : `<binary ${body.size} bytes>`
+        return el("div", {}, el("div", { class: "note" }, info), el("pre", {}, text))
+      }
+
+      const copyButton = (label, text) =>
+        el("button", { onclick: () => navigator.clipboard?.writeText(text) }, label)
+
+      const socketTimeline = (e) => {
+        const events = state.events.filter((x) => x.socketId === e.socketId)
+        return el(
+          "div",
+          { class: "timeline" },
+          ...events.map((x) =>
+            el(
+              "div",
+              { class: `row${x.id === e.id ? " selected" : ""}`, onclick: () => select(x.id) },
+              el("span", { class: "note" }, relTime(x)),
+              el("span", {}, x.type === "ws.frame" ? (x.dir === "out" ? "↑" : "↓") : "•"),
+              el("span", { class: "text" }, x.type === "ws.frame" ? preview(x.data) : summary(x))
+            )
+          )
+        )
+      }
+
+      const detailFor = (e) => {
+        const parts = [
+          el("h2", {}, summary(e)),
+          el("div", { class: "meta" }, el("span", {}, e.type), el("span", {}, e.id), el("span", {}, relTime(e)), el("span", {}, new Date(e.ts).toLocaleTimeString())),
+          el("div", { class: "actions" }, copyButton("Copy id", e.id), copyButton("Copy CLI", `devtools show ${e.id}`), copyButton("Copy JSON", JSON.stringify(e, null, 2))),
+        ]
+        if (e.type === "http") {
+          const status = httpStatus(e)
+          parts.push(
+            el("div", { class: "meta" }, el("span", { class: status === null ? "err" : `s${Math.floor(status / 100)}` }, status === null ? `${e.error.name}: ${e.error.message}` : `${status} ${e.response.statusText || ""}`), el("span", {}, `${Math.round(e.durationMs)} ms`)),
+            el("h3", {}, "Request headers"), kvTable(e.request.headers),
+            el("h3", {}, "Request body"), bodyView(e.request.body)
+          )
+          if (e.response) parts.push(el("h3", {}, "Response headers"), kvTable(e.response.headers), el("h3", {}, "Response body"), bodyView(e.response.body))
+        } else if (e.type.startsWith("ws.")) {
+          if (e.type === "ws.frame") parts.push(el("h3", {}, e.dir === "out" ? "Sent" : "Received"), bodyView(e.data))
+          parts.push(el("h3", {}, "Socket timeline"), socketTimeline(e))
+        } else if (e.type === "log") {
+          parts.push(el("h3", {}, "Message"), el("pre", {}, e.message))
+          if (e.args) parts.push(el("h3", {}, "Arguments"), el("pre", {}, JSON.stringify(e.args, null, 2)))
+        } else if (e.type === "error") {
+          parts.push(el("h3", {}, "Stack"), el("pre", {}, e.stack || "no stack"))
+        }
+        parts.push(el("h3", {}, "Raw"), el("pre", {}, JSON.stringify(e, null, 2)))
+        return parts
+      }
+
+      const select = (id) => {
+        state.selected = id
+        for (const tr of document.querySelectorAll("tbody tr")) tr.classList.toggle("selected", tr.dataset.id === id)
+        const e = state.events.find((x) => x.id === id)
+        $("detail").replaceChildren(...(e ? detailFor(e) : [el("div", { class: "empty" }, "Select an event.")]))
+      }
+
+      const loadSessions = async (keep) => {
+        const sessions = await (await fetch(withToken("/api/sessions"))).json()
+        const select = $("session")
+        select.replaceChildren(
+          ...sessions.map((s) =>
+            el("option", { value: s.id }, `${s.id} · ${[s.app, s.platform, s.device, s.version].filter(Boolean).join(" ")} · ${s.events}`)
+          )
+        )
+        if (!sessions.length) select.append(el("option", { value: "" }, "no sessions yet"))
+        const wanted = keep && sessions.some((s) => s.id === keep) ? keep : sessions[0]?.id ?? ""
+        select.value = wanted
+        if (wanted !== state.session) await openSession(wanted)
+      }
+
+      const openSession = async (id) => {
+        state.session = id
+        state.selected = null
+        state.events = id ? await (await fetch(withToken(`/api/sessions/${encodeURIComponent(id)}/events`))).json() : []
+        history.replaceState(null, "", withToken(id ? `/?session=${encodeURIComponent(id)}` : "/"))
+        $("detail").replaceChildren(el("div", { class: "empty" }, "Select an event."))
+        render()
+        $("list").scrollTop = $("list").scrollHeight
+      }
+
+      const connectLive = () => {
+        const socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${withToken("/live")}`)
+        socket.onopen = () => {
+          $("dot").classList.add("on")
+          $("liveText").textContent = "live"
+        }
+        socket.onclose = () => {
+          $("dot").classList.remove("on")
+          $("liveText").textContent = "reconnecting"
+          setTimeout(connectLive, 1500)
+        }
+        socket.onmessage = async (message) => {
+          const data = JSON.parse(message.data)
+          if (data.t === "session") {
+            // Follow a newly started session only when nothing else is being looked at.
+            const follow = !state.selected
+            await loadSessions(follow ? data.sessionId : state.session)
+          } else if (data.t === "events") {
+            const mine = data.events.filter((e) => e.sessionId === state.session)
+            if (mine.length) append(mine)
+          } else if (data.t === "lagged") {
+            await openSession(state.session)
+          }
+        }
+      }
+
+      $("session").addEventListener("change", (event) => openSession(event.target.value))
+      $("types").addEventListener("click", (event) => {
+        const button = event.target.closest("button")
+        if (!button) return
+        state.type = button.dataset.type
+        state.socket = ""
+        for (const b of $("types").querySelectorAll("button")) b.setAttribute("aria-pressed", String(b === button))
+        render()
+      })
+      $("status").addEventListener("input", (event) => {
+        const parsed = parseStatus(event.target.value)
+        event.target.style.borderColor = parsed === undefined ? "var(--bad)" : ""
+        state.status = parsed || null
+        render()
+      })
+      $("socket").addEventListener("change", (event) => {
+        state.socket = event.target.value
+        render()
+      })
+      $("search").addEventListener("input", (event) => {
+        state.search = event.target.value.trim().toLowerCase()
+        render()
+      })
+      $("pause").addEventListener("click", (event) => {
+        state.paused = !state.paused
+        event.target.setAttribute("aria-pressed", String(state.paused))
+        event.target.textContent = state.paused ? "Resume" : "Pause"
+        if (!state.paused) render()
+      })
+      document.addEventListener("keydown", (event) => {
+        if (event.target.matches("input, select") || !state.selected) return
+        if (event.key !== "ArrowDown" && event.key !== "ArrowUp" && event.key !== "j" && event.key !== "k") return
+        const rows = [...document.querySelectorAll("tbody tr")]
+        const index = rows.findIndex((tr) => tr.dataset.id === state.selected)
+        const next = rows[index + (event.key === "ArrowDown" || event.key === "j" ? 1 : -1)]
+        if (next) {
+          event.preventDefault()
+          select(next.dataset.id)
+          next.scrollIntoView({ block: "nearest" })
+        }
+      })
+
+      loadSessions(new URLSearchParams(location.search).get("session")).then(connectLive)
+    </script>
+  </body>
+</html>
