@@ -25,7 +25,7 @@ async fn start_hub() -> (SocketAddr, tempfile::TempDir) {
     let dir = tempfile::tempdir().unwrap();
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
-    let state = HubState::new(DataDir::new(dir.path()));
+    let state = HubState::new(DataDir::new(dir.path()), "test-token".to_owned());
     tokio::spawn(hub::serve(listener, state));
     (address, dir)
 }
@@ -279,4 +279,40 @@ async fn live_feed_and_read_api() {
     let (status, body) = http_get(address, "/").await;
     assert_eq!(status, 200);
     assert!(body.contains("mb-devtools"));
+}
+
+#[tokio::test]
+async fn live_feed_refuses_other_origins() {
+    use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+
+    let (address, _dir) = start_hub().await;
+    let mut request = format!("ws://{address}/live")
+        .into_client_request()
+        .unwrap();
+    request
+        .headers_mut()
+        .insert("Origin", "https://evil.example".parse().unwrap());
+    let refused = connect_async(request).await;
+    assert!(
+        refused.is_err(),
+        "a page on another origin must not read the live feed"
+    );
+
+    let (status, _) = http_get(address, "/api/sessions").await;
+    assert_eq!(status, 200, "same machine, no Origin: allowed");
+}
+
+#[tokio::test]
+async fn ingest_accepts_browser_apps_from_any_origin() {
+    use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+
+    let (address, _dir) = start_hub().await;
+    let mut request = format!("ws://{address}/ingest")
+        .into_client_request()
+        .unwrap();
+    request
+        .headers_mut()
+        .insert("Origin", "http://localhost:3000".parse().unwrap());
+    let (mut app, _) = connect_async(request).await.unwrap();
+    assert_eq!(hello(&mut app, SESSION).await["lastSeq"], 0);
 }

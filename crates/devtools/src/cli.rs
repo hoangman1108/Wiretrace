@@ -31,7 +31,8 @@ pub struct Cli {
 pub enum Command {
     /// Run the hub: app ingest on /ingest, web UI on /
     Hub {
-        /// Address to bind; 0.0.0.0 lets phones on the LAN connect
+        /// Address to bind. 0.0.0.0 lets phones on the LAN send events; reading them from
+        /// another machine needs the token printed at start
         #[arg(long, default_value = "0.0.0.0")]
         host: IpAddr,
         #[arg(long, env = "DEVTOOLS_PORT", default_value_t = hub::DEFAULT_PORT)]
