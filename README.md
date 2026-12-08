@@ -17,13 +17,18 @@ app (SDK) --ws--> hub --> .devtools/sessions/<session-id>.jsonl
 | -------------------------------- | -------------------------------------------------------------- |
 | `crates/schema`                  | The event schema (Rust + serde), source of truth               |
 | `crates/devtools`                | The `devtools` binary: hub, web UI, CLI and MCP server         |
+| `crates/app`                     | `MB Devtools.app`, the macOS app (Tauri) that runs the hub     |
 | `packages/client`                | `@mb-devtools/client`, the TypeScript SDK that runs in the app |
 | `docs/schema.md`                 | Event format and wire protocol                                 |
 | `docs/integrate-mobile-nitro.md` | Exact wiring for `mono-js/apps/mobile-nitro`                   |
 
 ## Setup
 
-Needs Rust (stable) and Bun.
+Needs Rust (stable) and Bun. Building the macOS app also needs the Tauri CLI:
+
+```bash
+cargo install tauri-cli --version 2.13.0 --locked
+```
 
 ```bash
 bun install
@@ -33,7 +38,20 @@ bun install
 prek install
 ```
 
-## Run the hub
+## macOS app
+
+```bash
+bun run app:build
+```
+
+This builds `target/release/bundle/macos/MB Devtools.app`; drag it to Applications. Opening it
+starts the hub and shows the UI in its own window. Closing the window keeps the hub running
+behind the menu bar icon; Quit from that icon stops it. If a hub already runs on the port (for
+example `bun run hub`), the app shows that one instead of starting another. The app is not
+signed, so the first launch needs right click > Open. For a quick run without bundling, use
+`bun run app`.
+
+## Run the hub from a terminal
 
 ```bash
 bun run hub

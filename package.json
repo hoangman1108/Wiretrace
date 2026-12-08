@@ -7,6 +7,8 @@
   "type": "module",
   "scripts": {
     "hub": "cargo run --release -p mb-devtools --bin devtools -- hub",
+    "app": "cargo run --release -p mb-devtools-app",
+    "app:build": "cd crates/app && cargo tauri build --bundles app",
     "devtools": "cargo run --release -q -p mb-devtools --bin devtools --",
     "test": "cargo test && bun test packages",
     "lint": "cargo clippy --all-targets --all-features -- -D warnings && oxlint packages",

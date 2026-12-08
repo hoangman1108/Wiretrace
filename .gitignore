@@ -1,3 +1,4 @@
 /target
 /.devtools
 node_modules
+/crates/app/gen
