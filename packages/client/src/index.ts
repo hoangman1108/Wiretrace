@@ -10,7 +10,7 @@ export type * from "./schema.gen"
 export { REDACTED, SCHEMA_VERSION } from "./schema.gen"
 export { wrapWebSocket } from "./websocket"
 export { SDK_VERSION, makeSessionId } from "./client"
-export { Redactor } from "./redact"
+export { Redactor, type RedactorOptions } from "./redact"
 
 export interface DevtoolsOptions {
   /** The hub's ingest URL, e.g. `ws://192.168.1.5:8099/ingest`. */
@@ -28,8 +28,10 @@ export interface DevtoolsOptions {
   console?: boolean
   /** Hook global error handlers where the host has them (default true). */
   errors?: boolean
-  /** More JSON keys, query params and headers to redact. */
+  /** More JSON keys, query params and headers to redact. Wins over `allowKeys`. */
   redactKeys?: readonly string[]
+  /** Keys to keep even though a built-in rule would redact them, such as `reward_token`. */
+  allowKeys?: readonly string[]
   /** HTTP body capture limit in bytes (default 64 KB). */
   maxBodyBytes?: number
   /** WebSocket frame capture limit in bytes (default 16 KB). */
@@ -60,6 +62,7 @@ export const startDevtools = (options: DevtoolsOptions): Devtools => {
     ...(options.device ? { device: options.device } : {}),
     ...(options.build ? { build: options.build } : {}),
     ...(options.redactKeys ? { redactKeys: options.redactKeys } : {}),
+    ...(options.allowKeys ? { allowKeys: options.allowKeys } : {}),
     ...(options.maxBodyBytes ? { maxBodyBytes: options.maxBodyBytes } : {}),
     ...(options.maxFrameBytes ? { maxFrameBytes: options.maxFrameBytes } : {}),
     ...(options.bufferSize ? { bufferSize: options.bufferSize } : {}),

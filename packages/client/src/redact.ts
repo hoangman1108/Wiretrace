@@ -4,8 +4,8 @@ import { REDACTED } from "./schema.gen"
 const SENSITIVE_HEADERS = new Set(["authorization", "cookie", "set-cookie", "proxy-authorization", "x-api-key"])
 const SENSITIVE_HEADER_PARTS = ["token", "secret", "session"]
 
+/** Redacted when the normalized key contains one of these. */
 const SENSITIVE_KEY_PARTS = [
-  "token",
   "secret",
   "password",
   "passcode",
@@ -16,23 +16,47 @@ const SENSITIVE_KEY_PARTS = [
   "mnemonic",
 ]
 const SENSITIVE_KEYS = ["otp", "pin", "seed", "jwt", "apikey"]
+/** Redacted when the key's last segment is one of these: `access_token`, `otpSession`. */
+const SENSITIVE_LAST_SEGMENTS = new Set(["token", "session"])
+/** Crypto keys that end in `token` but name an asset, not a credential. */
+const ALLOWED_KEYS = ["base_token", "quote_token"]
 
 const MAX_DEPTH = 32
 
-/** `access_token`, `Access-Token` and `accessToken` all normalize to `accesstoken`. */
-const normalizeKey = (key: string) => key.toLowerCase().replace(/[-_]/g, "")
+/** `access_token`, `Access-Token` and `accessToken` all split into `["access", "token"]`. */
+const keySegments = (key: string): string[] =>
+  key
+    .replace(/([a-z\d])([A-Z])/g, "$1 $2")
+    .replace(/([A-Z])([A-Z][a-z])/g, "$1 $2")
+    .toLowerCase()
+    .split(/[\s_.-]+/)
+    .filter(Boolean)
+
+const normalizeKey = (key: string) => keySegments(key).join("")
+
+export interface RedactorOptions {
+  /** Extra key names to redact. Wins over `allowKeys`. */
+  redactKeys?: readonly string[] | undefined
+  /** Key names to keep even though a built-in rule would redact them. */
+  allowKeys?: readonly string[] | undefined
+}
 
 /** Replaces sensitive values with `[redacted]` before anything leaves the device. */
 export class Redactor {
-  private readonly exactKeys: Set<string>
+  private readonly redactKeys: Set<string>
+  private readonly allowKeys: Set<string>
 
-  constructor(extraKeys: readonly string[] = []) {
-    this.exactKeys = new Set([...SENSITIVE_KEYS, ...extraKeys.map(normalizeKey)])
+  constructor(options: RedactorOptions = {}) {
+    this.redactKeys = new Set([...SENSITIVE_KEYS, ...(options.redactKeys ?? [])].map(normalizeKey))
+    this.allowKeys = new Set([...ALLOWED_KEYS, ...(options.allowKeys ?? [])].map(normalizeKey))
   }
 
   isSensitiveKey(key: string): boolean {
-    const normalized = normalizeKey(key)
-    if (this.exactKeys.has(normalized)) return true
+    const segments = keySegments(key)
+    const normalized = segments.join("")
+    if (this.redactKeys.has(normalized)) return true
+    if (this.allowKeys.has(normalized)) return false
+    if (SENSITIVE_LAST_SEGMENTS.has(segments[segments.length - 1] ?? "")) return true
     return SENSITIVE_KEY_PARTS.some((part) => normalized.includes(part))
   }
 

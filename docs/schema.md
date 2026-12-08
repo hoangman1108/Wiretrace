@@ -53,8 +53,14 @@ The source of truth is the Rust crate [`crates/schema`](../crates/schema/src/lib
 Done on the device, before anything leaves the app. Values are replaced with `"[redacted]"`.
 
 - Headers: `authorization`, `cookie`, `set-cookie`, `proxy-authorization`, `x-api-key`, and any header whose name contains `token`, `secret` or `session`.
-- URL query params and JSON keys (any depth, in HTTP bodies, WS frames and log args) whose name, ignoring case and `_` / `-`, contains `token`, `secret`, `password`, `passcode`, `authorization`, `cookie`, `signature`, `privatekey`, `mnemonic`, or equals `otp`, `pin`, `seed`, `jwt`, `apikey`. Example: the app socket's `{ "op": "auth", "data": { "access_token": "bearer ..." } }` is stored as `{ "op": "auth", "data": { "access_token": "[redacted]" } }`.
-- Apps can add key names through the SDK option `redactKeys`.
+- URL query params and JSON keys (any depth, in HTTP bodies, WS frames and log args). A key is split into lower-case segments on `_`, `-`, `.` and camelCase boundaries (`refreshToken` and `refresh_token` are both `refresh`, `token`), and is redacted when:
+  - its last segment is `token` or `session`: `token`, `access_token`, `refreshToken`, `fcm_token`, `id_token`, `csrf_token`, `session`, `two_fa_session`, `face_session`, `otpSession`. Keys where it is not last or is plural are kept: `token_symbol`, `token_id`, `tokenName`, `tokens`, `sessionId`;
+  - its joined segments contain `secret`, `password`, `passcode`, `authorization`, `cookie`, `signature`, `privatekey` or `mnemonic`;
+  - its joined segments equal `otp`, `pin`, `seed`, `jwt` or `apikey`.
+- Built-in allow list: `base_token` and `quote_token` are asset names, not credentials, and are kept.
+- SDK options: `redactKeys` adds key names to redact, `allowKeys` adds names to keep. Names are matched by their joined segments, and `redactKeys` wins when a name is in both.
+- Example: the app socket's `{ "op": "auth", "data": { "access_token": "bearer ..." } }` is stored as `{ "op": "auth", "data": { "access_token": "[redacted]" } }`.
+- Only app payload is redacted. Envelope fields such as `sessionId` and the hub's own fields are never touched.
 
 ## Wire protocol (app to hub)
 

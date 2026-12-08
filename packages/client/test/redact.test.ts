@@ -53,8 +53,50 @@ describe("Redactor", () => {
   })
 
   test("extra keys from options", () => {
-    const custom = new Redactor(["walletAddress"])
+    const custom = new Redactor({ redactKeys: ["walletAddress"] })
     expect(custom.json({ wallet_address: "0xabc", amount: 1 })).toEqual({ wallet_address: "[redacted]", amount: 1 })
+  })
+
+  test.each(["token", "access_token", "refreshToken", "fcm_token", "id_token", "csrf_token", "X-Auth-Token"])(
+    "token as the last segment is redacted: %s",
+    (key) => expect(redactor.isSensitiveKey(key)).toBe(true)
+  )
+
+  test.each(["token_symbol", "token_id", "tokenName", "tokens", "base_token", "quote_token", "baseToken"])(
+    "token not last, plural or a crypto asset key is kept: %s",
+    (key) => expect(redactor.isSensitiveKey(key)).toBe(false)
+  )
+
+  test.each(["session", "two_fa_session", "face_session", "otpSession", "TwoFaSession"])(
+    "session as the last segment is redacted: %s",
+    (key) => expect(redactor.isSensitiveKey(key)).toBe(true)
+  )
+
+  test.each(["sessionId", "session_count", "sessions"])("session not last is kept: %s", (key) =>
+    expect(redactor.isSensitiveKey(key)).toBe(false)
+  )
+
+  test("session and token rules apply to JSON bodies and query params", () => {
+    const login = { two_fa_session: "s1", otpSession: "s2", base_token: "BTC", quote_token: "USDT", tokens: ["ETH"] }
+    expect(redactor.json(login)).toEqual({
+      two_fa_session: "[redacted]",
+      otpSession: "[redacted]",
+      base_token: "BTC",
+      quote_token: "USDT",
+      tokens: ["ETH"],
+    })
+    expect(redactor.url("https://x.io/2fa?face_session=abc&token_symbol=ETH&id_token=t")).toBe(
+      "https://x.io/2fa?face_session=[redacted]&token_symbol=ETH&id_token=[redacted]"
+    )
+  })
+
+  test("allowKeys un-redacts, redactKeys wins when a name is in both", () => {
+    const custom = new Redactor({ allowKeys: ["reward_token", "fee_token"], redactKeys: ["feeToken"] })
+    expect(custom.json({ rewardToken: "MB", fee_token: "x", access_token: "a" })).toEqual({
+      rewardToken: "MB",
+      fee_token: "[redacted]",
+      access_token: "[redacted]",
+    })
   })
 
   test("text: key-value pairs in broken JSON, form pairs and bearer tokens", () => {

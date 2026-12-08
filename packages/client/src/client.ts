@@ -13,6 +13,7 @@ export interface ClientOptions {
   build?: BuildInfo
   connect: SocketFactory
   redactKeys?: readonly string[]
+  allowKeys?: readonly string[]
   maxBodyBytes?: number
   maxFrameBytes?: number
   bufferSize?: number
@@ -46,7 +47,7 @@ export class DevtoolsClient {
   constructor(options: ClientOptions) {
     this.now = options.now ?? Date.now
     this.sessionId = options.sessionId ?? makeSessionId(new Date(this.now()))
-    this.redactor = new Redactor(options.redactKeys)
+    this.redactor = new Redactor({ redactKeys: options.redactKeys, allowKeys: options.allowKeys })
     this.maxBodyBytes = options.maxBodyBytes ?? 64 * 1024
     this.maxFrameBytes = options.maxFrameBytes ?? 16 * 1024
     const session = this.event(

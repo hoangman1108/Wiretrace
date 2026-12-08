@@ -133,8 +133,11 @@ export const reportError = (error: unknown, type: ErrorType = ErrorType.HANDLED,
   is false. Whether the bundler then drops the SDK from release bundles is not verified yet;
   check the release bundle for the string `mb-devtools` once wired.
 - **Redaction** happens on the device before anything is sent: `authorization`, `cookie`,
-  `set-cookie` and token, secret, password, otp, pin, seed or mnemonic-like keys in headers,
-  URLs, JSON bodies, form bodies and log messages. Add app-specific keys with `redactKeys`.
+  `set-cookie`, keys ending in `token` or `session` (`access_token`, `two_fa_session`,
+  `otpSession`) and secret, password, otp, pin, seed or mnemonic-like keys in headers, URLs,
+  JSON bodies, form bodies and log messages. `token_symbol`, `tokens`, `base_token` and
+  `quote_token` are kept. Add keys with `redactKeys`, keep more with `allowKeys`; the full rules
+  are in [schema.md](schema.md#redaction).
 - **Bodies** are capped at 64 KB (HTTP) and 16 KB (WS frames) and marked truncated. Binary
   content types are recorded by size only. A streamed response is read from `clone()` after the
   app gets it, so the app never waits on the SDK.
