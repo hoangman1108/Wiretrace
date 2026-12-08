@@ -1,4 +1,4 @@
-//! mb-devtools: a local hub that stores app debug events as JSONL, plus the
+//! wiretrace: a local hub that stores app debug events as JSONL, plus the
 //! CLI and MCP server that read them.
 
 pub mod cli;

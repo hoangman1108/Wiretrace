@@ -6,10 +6,10 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { startDevtools, wrapWebSocket } from "../src/index"
+import { startWiretrace, wrapWebSocket } from "../src/index"
 
-const binary = join(import.meta.dir, "../../../target/debug/devtools")
-const dataDir = mkdtempSync(join(tmpdir(), "mb-devtools-e2e-"))
+const binary = join(import.meta.dir, "../../../target/debug/wiretrace")
+const dataDir = mkdtempSync(join(tmpdir(), "wiretrace-e2e-"))
 let hub: ReturnType<typeof Bun.spawn> | undefined
 let hubPort = 0
 
@@ -69,7 +69,7 @@ test("fetch, WebSocket and console events reach the hub and the CLI", async () =
     },
   })
 
-  const devtools = startDevtools({
+  const devtools = startWiretrace({
     hubUrl: `ws://127.0.0.1:${hubPort}/ingest`,
     app: "e2e",
     platform: "web",

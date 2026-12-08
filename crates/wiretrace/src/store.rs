@@ -9,13 +9,13 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use anyhow::{Context, Result, bail};
-use mb_devtools_schema::{Event, EventKind, HubStamp, SCHEMA_VERSION};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::fs::{self, File, OpenOptions};
 use tokio::io::AsyncWriteExt;
+use wiretrace_schema::{Event, EventKind, HubStamp, SCHEMA_VERSION};
 
-/// Where session files live. Resolved from `--dir`, `DEVTOOLS_DIR`, or the repo's `.devtools`.
+/// Where session files live. Resolved from `--dir`, `WIRETRACE_DIR`, or the repo's `.wiretrace`.
 #[derive(Debug, Clone)]
 pub struct DataDir(PathBuf);
 
@@ -24,10 +24,10 @@ impl DataDir {
         Self(root.into())
     }
 
-    /// `<repo>/.devtools`, so the hub and the CLI agree without configuration.
+    /// `<repo>/.wiretrace`, so the hub and the CLI agree without configuration.
     #[must_use]
     pub fn repo_default() -> Self {
-        Self(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.devtools"))
+        Self(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.wiretrace"))
     }
 
     #[must_use]
@@ -190,7 +190,7 @@ pub fn now_ms() -> u64 {
     u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX)
 }
 
-/// One row of `devtools sessions` and `list_sessions`.
+/// One row of `wiretrace sessions` and `list_sessions`.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SessionSummary {

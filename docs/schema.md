@@ -1,11 +1,11 @@
 # Event schema (v1)
 
-The source of truth is the Rust crate [`crates/schema`](../crates/schema/src/lib.rs) (serde). The TypeScript types the client SDK uses, [`packages/client/src/schema.gen.ts`](../packages/client/src/schema.gen.ts), are generated from it with ts-rs; the `ts_bindings_are_in_sync` test fails when they drift. Regenerate with `UPDATE_TS_BINDINGS=1 cargo test -p mb-devtools-schema`. This page explains the format.
+The source of truth is the Rust crate [`crates/schema`](../crates/schema/src/lib.rs) (serde). The TypeScript types the client SDK uses, [`packages/client/src/schema.gen.ts`](../packages/client/src/schema.gen.ts), are generated from it with ts-rs; the `ts_bindings_are_in_sync` test fails when they drift. Regenerate with `UPDATE_TS_BINDINGS=1 cargo test -p wiretrace-schema`. This page explains the format.
 
 ## Storage
 
 - One session = one JS runtime launch of one app (a JS reload starts a new session).
-- Each session is one file: `.devtools/sessions/<sessionId>.jsonl`.
+- Each session is one file: `.wiretrace/sessions/<sessionId>.jsonl`.
 - Line 1 is the `session` event. Every other line is one event, in `seq` order.
 - `sessionId` is `YYYYMMDD-HHMMSS-<4 random chars>` in device local time, so `ls` sorts sessions by start.
 - Event `id` is `<sessionId>.<seq>`, unique across sessions. The CLI and MCP take this id.
@@ -46,7 +46,7 @@ The source of truth is the Rust crate [`crates/schema`](../crates/schema/src/lib
 
 - `size` is the UTF-8 byte size before truncation.
 - Text over the limit (default 64 KB for HTTP, 16 KB for WS frames) is cut and `truncated: true`.
-- `kind: "json"` is what lets `devtools tail`, `devtools show` and the MCP filter on body fields.
+- `kind: "json"` is what lets `wiretrace tail`, `wiretrace show` and the MCP filter on body fields.
 
 ## Redaction
 
@@ -81,7 +81,7 @@ Within `v: 1` fields are only added, never renamed or removed, and serde ignores
 Kept in [`crates/schema/tests/round_trip.rs`](../crates/schema/tests/round_trip.rs), which checks they parse and serialize back unchanged.
 
 ```jsonl
-{"v":1,"id":"20261208-142233-k3f9.0","sessionId":"20261208-142233-k3f9","seq":0,"ts":1765178553000,"type":"session","app":"mobile-nitro","platform":"ios","device":{"model":"iPhone16,1","osVersion":"18.2","simulator":true},"build":{"version":"3.12.0","buildNumber":"412","env":"staging"},"sdkVersion":"0.1.0","hub":{"receivedAt":1765178553120,"remoteAddress":"192.168.1.23"}}
+{"v":1,"id":"20261208-142233-k3f9.0","sessionId":"20261208-142233-k3f9","seq":0,"ts":1765178553000,"type":"session","app":"demo-app","platform":"ios","device":{"model":"iPhone16,1","osVersion":"18.2","simulator":true},"build":{"version":"3.12.0","buildNumber":"412","env":"staging"},"sdkVersion":"0.1.0","hub":{"receivedAt":1765178553120,"remoteAddress":"192.168.1.23"}}
 {"v":1,"id":"20261208-142233-k3f9.7","sessionId":"20261208-142233-k3f9","seq":7,"ts":1765178554210,"type":"http","method":"GET","url":"https://api.example.com/v1/me","request":{"headers":{"authorization":"[redacted]"}},"response":{"status":401,"headers":{"content-type":"application/json"},"body":{"size":26,"contentType":"application/json","kind":"json","json":{"error":"unauthorized"}}},"durationMs":182.4}
 {"v":1,"id":"20261208-142233-k3f9.8","sessionId":"20261208-142233-k3f9","seq":8,"ts":1765178554300,"type":"ws.frame","socketId":"20261208-142233-k3f9.ws1","url":"wss://ws.example.com","dir":"out","data":{"size":64,"kind":"json","json":{"op":"auth","data":{"access_token":"[redacted]"}}}}
 {"v":1,"id":"20261208-142233-k3f9.9","sessionId":"20261208-142233-k3f9","seq":9,"ts":1765178555000,"type":"http","method":"POST","url":"https://api.example.com/v1/orders","request":{"headers":{},"body":{"size":70000,"kind":"text","text":"...","truncated":true}},"error":{"name":"TimeoutError","message":"timeout of 15000ms exceeded"},"durationMs":15001.0}

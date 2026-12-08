@@ -15,7 +15,7 @@ repos:
         pass_filenames: false
       - id: ts-bindings
         name: TS bindings in sync with the Rust schema
-        entry: cargo test -q -p mb-devtools-schema --test ts_sync
+        entry: cargo test -q -p wiretrace-schema --test ts_sync
         language: system
         files: ^(crates/schema/|packages/client/src/schema\.gen\.ts)
         pass_filenames: false

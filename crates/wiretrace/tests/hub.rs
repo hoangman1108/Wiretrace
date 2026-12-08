@@ -9,13 +9,13 @@ use std::net::SocketAddr;
 use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
-use mb_devtools::hub::{self, HubState};
-use mb_devtools::store::DataDir;
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async};
+use wiretrace::hub::{self, HubState};
+use wiretrace::store::DataDir;
 
 type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
@@ -40,7 +40,7 @@ async fn connect(address: SocketAddr, path: &str) -> Socket {
 fn session_line(session: &str) -> Value {
     json!({
         "v": 1, "id": format!("{session}.0"), "sessionId": session, "seq": 0, "ts": 1000,
-        "type": "session", "app": "mobile-nitro", "platform": "ios",
+        "type": "session", "app": "demo-app", "platform": "ios",
         "device": {"model": "iPhone16,1", "simulator": true}, "build": {"version": "3.12.0"},
         "sdkVersion": "0.1.0",
     })
@@ -253,7 +253,7 @@ async fn live_feed_and_read_api() {
     let sessions: Value = serde_json::from_str(&body).unwrap();
     assert_eq!(sessions[0]["id"], SESSION);
     assert_eq!(sessions[0]["events"], 1);
-    assert_eq!(sessions[0]["app"], "mobile-nitro");
+    assert_eq!(sessions[0]["app"], "demo-app");
 
     let (status, body) = http_get(address, &format!("/api/events/{SESSION}.1")).await;
     assert_eq!(status, 200);
@@ -278,7 +278,7 @@ async fn live_feed_and_read_api() {
     assert_eq!(status, 404);
     let (status, body) = http_get(address, "/").await;
     assert_eq!(status, 200);
-    assert!(body.contains("mb-devtools"));
+    assert!(body.contains("wiretrace"));
 }
 
 #[tokio::test]

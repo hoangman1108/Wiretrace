@@ -1,4 +1,4 @@
-//! Runs the `devtools` binary against a fixture session: CLI queries and the MCP server on stdio.
+//! Runs the `wiretrace` binary against a fixture session: CLI queries and the MCP server on stdio.
 #![expect(
     clippy::unwrap_used,
     reason = "test helpers should fail loudly on setup errors"
@@ -19,7 +19,7 @@ fn fixture() -> tempfile::TempDir {
     };
     let mut lines = Vec::new();
     let mut session = base(0, "session");
-    session["app"] = json!("mobile-nitro");
+    session["app"] = json!("demo-app");
     session["platform"] = json!("ios");
     session["device"] = json!({"model": "iPhone16,1"});
     session["build"] = json!({"version": "3.12.0"});
@@ -68,8 +68,8 @@ fn fixture() -> tempfile::TempDir {
     dir
 }
 
-fn devtools(dir: &tempfile::TempDir, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_devtools"))
+fn wiretrace(dir: &tempfile::TempDir, args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_wiretrace"))
         .arg("--dir")
         .arg(dir.path())
         .args(args)
@@ -100,7 +100,7 @@ fn ids(events: &[Value]) -> Vec<String> {
 #[test]
 fn sessions_lists_the_fixture() {
     let dir = fixture();
-    let sessions = json_lines(&devtools(&dir, &["sessions", "--json"]));
+    let sessions = json_lines(&wiretrace(&dir, &["sessions", "--json"]));
     assert_eq!(sessions.len(), 1);
     assert_eq!(sessions[0]["id"], SESSION);
     assert_eq!(sessions[0]["events"], 6);
@@ -110,10 +110,10 @@ fn sessions_lists_the_fixture() {
 #[test]
 fn tail_filters_by_status_type_level_and_text() {
     let dir = fixture();
-    let failing = json_lines(&devtools(&dir, &["tail", "--json", "--status", ">=400"]));
+    let failing = json_lines(&wiretrace(&dir, &["tail", "--json", "--status", ">=400"]));
     assert_eq!(ids(&failing), vec![format!("{SESSION}.2")]);
 
-    let errors = json_lines(&devtools(
+    let errors = json_lines(&wiretrace(
         &dir,
         &["tail", "--json", "--status", "4xx,error"],
     ));
@@ -122,19 +122,19 @@ fn tail_filters_by_status_type_level_and_text() {
         vec![format!("{SESSION}.2"), format!("{SESSION}.3")]
     );
 
-    let ws = json_lines(&devtools(&dir, &["tail", "--json", "--type", "ws"]));
+    let ws = json_lines(&wiretrace(&dir, &["tail", "--json", "--type", "ws"]));
     assert_eq!(
         ids(&ws),
         vec![format!("{SESSION}.4"), format!("{SESSION}.5")]
     );
 
-    let warns = json_lines(&devtools(&dir, &["tail", "--json", "--level", "warn"]));
+    let warns = json_lines(&wiretrace(&dir, &["tail", "--json", "--level", "warn"]));
     assert_eq!(ids(&warns), vec![format!("{SESSION}.6")]);
 
-    let ticker = json_lines(&devtools(&dir, &["tail", "--json", "-g", "TICKER"]));
+    let ticker = json_lines(&wiretrace(&dir, &["tail", "--json", "-g", "TICKER"]));
     assert_eq!(ids(&ticker), vec![format!("{SESSION}.5")]);
 
-    let last_two = json_lines(&devtools(
+    let last_two = json_lines(&wiretrace(
         &dir,
         &["tail", "--json", "-n", "2", "--session", SESSION],
     ));
@@ -147,7 +147,7 @@ fn tail_filters_by_status_type_level_and_text() {
 #[test]
 fn tail_prints_readable_rows() {
     let dir = fixture();
-    let output = devtools(&dir, &["tail", "--type", "http"]);
+    let output = wiretrace(&dir, &["tail", "--type", "http"]);
     let stdout = String::from_utf8(output.stdout).unwrap();
     let rows: Vec<&str> = stdout.lines().collect();
     assert_eq!(rows.len(), 3);
@@ -161,7 +161,7 @@ fn tail_prints_readable_rows() {
 #[test]
 fn show_prints_one_event() {
     let dir = fixture();
-    let output = devtools(&dir, &["show", &format!("{SESSION}.2")]);
+    let output = wiretrace(&dir, &["show", &format!("{SESSION}.2")]);
     assert!(output.status.success());
     let event: Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(event["response"]["body"]["json"]["code"], 401);
@@ -170,21 +170,21 @@ fn show_prints_one_event() {
 #[test]
 fn bad_input_fails_with_a_hint() {
     let dir = fixture();
-    let output = devtools(&dir, &["show", "nope"]);
+    let output = wiretrace(&dir, &["show", "nope"]);
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("<sessionId>.<seq>"));
 
-    let output = devtools(&dir, &["tail", "--status", ">=abc"]);
+    let output = wiretrace(&dir, &["tail", "--status", ">=abc"]);
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("4xx"));
 
     let empty = tempfile::tempdir().unwrap();
-    let output = devtools(&empty, &["tail"]);
+    let output = wiretrace(&empty, &["tail"]);
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("start the hub"));
 }
 
-/// Speaks MCP JSON-RPC to `devtools mcp` over stdio.
+/// Speaks MCP JSON-RPC to `wiretrace mcp` over stdio.
 struct McpClient {
     child: std::process::Child,
     stdout: BufReader<std::process::ChildStdout>,
@@ -193,7 +193,7 @@ struct McpClient {
 
 impl McpClient {
     fn start(dir: &tempfile::TempDir) -> Self {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_devtools"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_wiretrace"))
             .arg("--dir")
             .arg(dir.path())
             .arg("mcp")

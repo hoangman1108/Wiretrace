@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>mb-devtools</title>
+    <title>wiretrace</title>
     <style>
       :root {
         color-scheme: light dark;
@@ -125,7 +125,7 @@
   </head>
   <body>
     <header>
-      <h1>mb-devtools</h1>
+      <h1>wiretrace</h1>
       <select id="session" aria-label="Session"></select>
       <span id="count" class="note"></span>
       <div class="live"><span id="dot" class="dot"></span><span id="liveText">offline</span></div>
@@ -175,7 +175,7 @@
         return node
       }
 
-      // Same grammar as `devtools tail --status`: 500, 4xx, >=400, >400, <=299, <300, !=200, error.
+      // Same grammar as `wiretrace tail --status`: 500, 4xx, >=400, >400, <=299, <300, !=200, error.
       const parseStatus = (expr) => {
         const terms = []
         for (const raw of expr.split(",")) {
@@ -333,7 +333,7 @@
         const parts = [
           el("h2", {}, summary(e)),
           el("div", { class: "meta" }, el("span", {}, e.type), el("span", {}, e.id), el("span", {}, relTime(e)), el("span", {}, new Date(e.ts).toLocaleTimeString())),
-          el("div", { class: "actions" }, copyButton("Copy id", e.id), copyButton("Copy CLI", `devtools show ${e.id}`), copyButton("Copy JSON", JSON.stringify(e, null, 2))),
+          el("div", { class: "actions" }, copyButton("Copy id", e.id), copyButton("Copy CLI", `wiretrace show ${e.id}`), copyButton("Copy JSON", JSON.stringify(e, null, 2))),
         ]
         if (e.type === "http") {
           const status = httpStatus(e)

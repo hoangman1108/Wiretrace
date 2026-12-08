@@ -1,17 +1,17 @@
 [package]
-name = "mb-devtools"
-description = "Hub, CLI and MCP server for mb-devtools"
+name = "wiretrace"
+description = "Hub, CLI and MCP server for wiretrace"
 edition.workspace = true
 version.workspace = true
 license.workspace = true
 publish.workspace = true
 
 [[bin]]
-name = "devtools"
+name = "wiretrace"
 path = "src/main.rs"
 
 [dependencies]
-mb-devtools-schema = { path = "../schema" }
+wiretrace-schema = { path = "../schema" }
 anyhow = "1.0.105"
 axum = { version = "0.8.9", features = ["ws"] }
 clap = { version = "4.6.10", features = ["derive", "env"] }

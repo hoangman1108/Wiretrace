@@ -1,17 +1,17 @@
-//! MB Devtools for macOS: runs the hub in-process and shows its web UI in a window. Closing the
+//! Wiretrace for macOS: runs the hub in-process and shows its web UI in a window. Closing the
 //! window keeps the hub running in the menu bar; Quit stops it.
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpStream};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
-use mb_devtools::hub::{self, DEFAULT_PORT, HubOptions};
-use mb_devtools::store::DataDir;
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tracing_subscriber::EnvFilter;
+use wiretrace::hub::{self, DEFAULT_PORT, HubOptions};
+use wiretrace::store::DataDir;
 
 const WINDOW: &str = "main";
 const HUB_START_TIMEOUT: Duration = Duration::from_secs(5);
@@ -23,11 +23,11 @@ fn main() -> Result<()> {
         )
         .with_writer(std::io::stderr)
         .init();
-    let port = std::env::var("DEVTOOLS_PORT")
+    let port = std::env::var("WIRETRACE_PORT")
         .ok()
         .and_then(|value| value.parse().ok())
         .unwrap_or(DEFAULT_PORT);
-    let dir = std::env::var_os("DEVTOOLS_DIR").map_or_else(DataDir::repo_default, DataDir::new);
+    let dir = std::env::var_os("WIRETRACE_DIR").map_or_else(DataDir::repo_default, DataDir::new);
 
     let app = tauri::Builder::default()
         .setup(move |app| {
@@ -91,7 +91,7 @@ fn open_window(app: &AppHandle, port: u16) -> Result<()> {
         .parse()
         .context("hub URL")?;
     WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::External(url))
-        .title("MB Devtools")
+        .title("Wiretrace")
         .inner_size(1280.0, 820.0)
         .min_inner_size(720.0, 480.0)
         .build()
@@ -100,12 +100,12 @@ fn open_window(app: &AppHandle, port: u16) -> Result<()> {
 }
 
 fn add_tray(app: &AppHandle) -> Result<()> {
-    let open = MenuItem::with_id(app, "open", "Open MB Devtools", true, None::<&str>)?;
+    let open = MenuItem::with_id(app, "open", "Open Wiretrace", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open, &quit])?;
     TrayIconBuilder::with_id("tray")
         .icon_templated(Image::from_bytes(include_bytes!("../icons/tray.png"))?)
-        .tooltip("MB Devtools")
+        .tooltip("Wiretrace")
         .menu(&menu)
         .on_menu_event(|app, event| match event.id().as_ref() {
             "open" => show_window(app),

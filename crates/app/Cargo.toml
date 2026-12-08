@@ -1,13 +1,13 @@
 [package]
-name = "mb-devtools-app"
-description = "macOS app that runs the mb-devtools hub and shows its UI"
+name = "wiretrace-app"
+description = "macOS app that runs the wiretrace hub and shows its UI"
 edition.workspace = true
 version.workspace = true
 license.workspace = true
 publish.workspace = true
 
 [dependencies]
-mb-devtools = { path = "../devtools" }
+wiretrace = { path = "../wiretrace" }
 anyhow = "1.0.105"
 tauri = { version = "2.13.0", features = ["tray-icon", "image-png"] }
 tracing = "0.1.44"

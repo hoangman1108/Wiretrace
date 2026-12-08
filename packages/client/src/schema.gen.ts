@@ -1,5 +1,5 @@
 // Generated from crates/schema by ts-rs. Do not edit.
-// Regenerate: UPDATE_TS_BINDINGS=1 cargo test -p mb-devtools-schema
+// Regenerate: UPDATE_TS_BINDINGS=1 cargo test -p wiretrace-schema
 
 export const SCHEMA_VERSION = 1
 export const REDACTED = "[redacted]"
@@ -62,7 +62,7 @@ export type Platform = "ios" | "android" | "web";
  */
 export type SessionInfo = { 
 /**
- * Short app id: `mobile-nitro`, `mobile`, `www`.
+ * Short app id: `demo-app`, `mobile`, `www`.
  */
 app: string, platform: Platform, device: DeviceInfo, build: BuildInfo, sdkVersion: string, 
 /**

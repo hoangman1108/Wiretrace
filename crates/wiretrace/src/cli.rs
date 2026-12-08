@@ -1,4 +1,4 @@
-//! `devtools` command line: run the hub, list sessions, tail and show events.
+//! `wiretrace` command line: run the hub, list sessions, tail and show events.
 
 use std::io::{ErrorKind, Write};
 use std::net::IpAddr;
@@ -15,13 +15,13 @@ use crate::store::{self, DataDir, SessionSummary};
 
 #[derive(Debug, Parser)]
 #[command(
-    name = "devtools",
+    name = "wiretrace",
     version,
     about = "Debug events from apps: hub, CLI and MCP server"
 )]
 pub struct Cli {
-    /// Data directory holding `sessions/*.jsonl` [default: <repo>/.devtools]
-    #[arg(long, env = "DEVTOOLS_DIR", global = true)]
+    /// Data directory holding `sessions/*.jsonl` [default: <repo>/.wiretrace]
+    #[arg(long, env = "WIRETRACE_DIR", global = true)]
     pub dir: Option<PathBuf>,
     #[command(subcommand)]
     pub command: Command,
@@ -35,7 +35,7 @@ pub enum Command {
         /// another machine needs the token printed at start
         #[arg(long, default_value = "0.0.0.0")]
         host: IpAddr,
-        #[arg(long, env = "DEVTOOLS_PORT", default_value_t = hub::DEFAULT_PORT)]
+        #[arg(long, env = "WIRETRACE_PORT", default_value_t = hub::DEFAULT_PORT)]
         port: u16,
         /// Do not advertise the hub over Bonjour
         #[arg(long)]

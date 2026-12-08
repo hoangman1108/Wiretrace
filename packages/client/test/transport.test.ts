@@ -8,7 +8,7 @@ afterEach(() => setActiveClient(undefined))
 describe("transport", () => {
   test("hello carries the session line, then events stream in seq order", async () => {
     const hub = new FakeHub()
-    const client = startClient(hub, { app: "mobile-nitro", device: { model: "iPhone16,1" } })
+    const client = startClient(hub, { app: "demo-app", device: { model: "iPhone16,1" } })
     client.emit({ type: "log", level: "info", message: "one" })
     client.emit({ type: "log", level: "info", message: "two" })
     await settle()
@@ -17,7 +17,7 @@ describe("transport", () => {
       id: "20261208-120000-test.0",
       seq: 0,
       type: "session",
-      app: "mobile-nitro",
+      app: "demo-app",
       device: { model: "iPhone16,1" },
       sdkVersion: "0.1.0",
     })

@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "MB Devtools",
+  "productName": "Wiretrace",
   "version": "0.1.0",
-  "identifier": "vn.com.moonbase.mb-devtools",
+  "identifier": "dev.wiretrace.app",
   "build": {
     "frontendDist": "./dist"
   },

@@ -1,4 +1,4 @@
 /target
-/.devtools
+/.wiretrace
 node_modules
 /crates/app/gen

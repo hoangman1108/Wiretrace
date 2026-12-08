@@ -8,7 +8,7 @@ declare module "nitro-ui-dev" {
   export const DevBundles: { getServerURL(): string }
 }
 
-declare module "virtual:mb-devtools/config" {
+declare module "virtual:wiretrace/config" {
   const config: {
     app: string
     platform: "ios" | "android"

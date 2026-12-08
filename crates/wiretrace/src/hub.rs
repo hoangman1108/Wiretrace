@@ -13,16 +13,16 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
-use mb_devtools_schema::{Event, HubMessage};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use tokio::sync::{Mutex, broadcast};
+use wiretrace_schema::{Event, HubMessage};
 
 use crate::store::{self, DataDir, SessionWriter};
 
 pub const DEFAULT_PORT: u16 = 8099;
-pub const BONJOUR_TYPE: &str = "_mbdevtools._tcp.local.";
+pub const BONJOUR_TYPE: &str = "_wiretrace._tcp.local.";
 const UI_HTML: &str = include_str!("ui.html");
 const DEFAULT_EVENT_LIMIT: usize = 5000;
 
@@ -131,7 +131,7 @@ pub fn authorize_read(
     }
     Err((
         StatusCode::UNAUTHORIZED,
-        "add ?token=<token>: open the UI link `devtools hub` printed for this address",
+        "add ?token=<token>: open the UI link `wiretrace hub` printed for this address",
     ))
 }
 
@@ -261,9 +261,9 @@ fn advertise(port: u16) -> Option<mdns_sd::ServiceDaemon> {
     let result = mdns_sd::ServiceDaemon::new().and_then(|daemon| {
         let info = mdns_sd::ServiceInfo::new(
             BONJOUR_TYPE,
-            &format!("mb-devtools on {host}"),
+            &format!("wiretrace on {host}"),
             // Our own host name: announcing the Mac's name makes macOS see a conflict and rename it.
-            &format!("mb-devtools-{host}.local."),
+            &format!("wiretrace-{host}.local."),
             (),
             port,
             &[("path", "/ingest")][..],
@@ -338,7 +338,7 @@ async fn ingest_loop(mut socket: WebSocket, state: &HubState, peer: SocketAddr) 
     Ok(())
 }
 
-/// `mb_devtools_schema::ClientMessage` with events kept as raw JSON, so the hub stores event
+/// `wiretrace_schema::ClientMessage` with events kept as raw JSON, so the hub stores event
 /// types newer than this build.
 #[derive(Debug, Deserialize)]
 #[serde(tag = "t", rename_all = "lowercase")]

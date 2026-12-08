@@ -12,10 +12,10 @@ export { wrapWebSocket } from "./websocket"
 export { SDK_VERSION, makeSessionId } from "./client"
 export { Redactor, type RedactorOptions } from "./redact"
 
-export interface DevtoolsOptions {
+export interface WiretraceOptions {
   /** The hub's ingest URL, e.g. `ws://192.168.1.5:8099/ingest`. */
   hubUrl: string
-  /** Short app id: `mobile-nitro`, `mobile`, `www`. */
+  /** Short app id: `demo-app`, `mobile`, `www`. */
   app: string
   platform: Platform
   device?: DeviceInfo
@@ -40,7 +40,7 @@ export interface DevtoolsOptions {
   bufferSize?: number
 }
 
-export interface Devtools {
+export interface Wiretrace {
   readonly sessionId: string
   /** Records a caught or fatal error, e.g. from the app's crash handler. */
   reportError(error: unknown, fatal?: boolean): void
@@ -52,7 +52,7 @@ export interface Devtools {
  * Starts streaming this app's fetch, WebSocket, console and error activity to the hub. Call it once,
  * in development builds only, before the app creates sockets or sends requests.
  */
-export const startDevtools = (options: DevtoolsOptions): Devtools => {
+export const startWiretrace = (options: WiretraceOptions): Wiretrace => {
   activeClient()?.stop()
   const client = new DevtoolsClient({
     hubUrl: options.hubUrl,

@@ -1,7 +1,7 @@
-//! The mb-devtools event contract.
+//! The wiretrace event contract.
 //!
 //! One session is one JS runtime launch of one app. It is stored as
-//! `.devtools/sessions/<sessionId>.jsonl`: line 1 is an [`Event`] whose kind is
+//! `.wiretrace/sessions/<sessionId>.jsonl`: line 1 is an [`Event`] whose kind is
 //! [`EventKind::Session`], every later line is one [`Event`] in `seq` order.
 //!
 //! The TypeScript mirror in `packages/client/src/schema.gen.ts` is generated
@@ -89,7 +89,7 @@ pub enum Platform {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct SessionInfo {
-    /// Short app id: `mobile-nitro`, `mobile`, `www`.
+    /// Short app id: `demo-app`, `mobile`, `www`.
     pub app: String,
     pub platform: Platform,
     pub device: DeviceInfo,

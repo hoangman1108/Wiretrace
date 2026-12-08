@@ -2,8 +2,8 @@ use std::io::Write;
 use std::process::ExitCode;
 
 use clap::Parser;
-use mb_devtools::cli::{self, Cli, Command};
 use tracing_subscriber::EnvFilter;
+use wiretrace::cli::{self, Cli, Command};
 
 #[tokio::main]
 async fn main() -> ExitCode {

@@ -1,8 +1,8 @@
 {
-  "name": "@mb-devtools/client",
+  "name": "@wiretrace/client",
   "version": "0.1.0",
   "private": true,
-  "description": "Dev-only instrumentation that streams fetch, WebSocket, console and errors to the mb-devtools hub",
+  "description": "Dev-only instrumentation that streams fetch, WebSocket, console and errors to the wiretrace hub",
   "files": [
     "src"
   ],

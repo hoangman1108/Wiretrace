@@ -7,7 +7,7 @@ export interface BundlerPluginContext {
   mode: "development" | "production"
 }
 
-/** The second element of `["@mb-devtools/client/nitro-plugin", { ... }]` in app.json. */
+/** The second element of `["@wiretrace/client/nitro-plugin", { ... }]` in app.json. */
 export interface DevtoolsPluginOptions {
   /** App name shown in the hub. Defaults to the app folder's name. */
   app?: string
@@ -27,7 +27,7 @@ export interface DevtoolsPlugin {
   ): { code: string; map: null } | null
 }
 
-const CONFIG_ID = "virtual:mb-devtools/config"
+const CONFIG_ID = "virtual:wiretrace/config"
 const RESOLVED_CONFIG_ID = `\0${CONFIG_ID}`
 const NITRO_DIR = import.meta.dir
 const SDK_DIR = join(NITRO_DIR, "..")
@@ -37,18 +37,18 @@ const NETWORKING_SHIM = join(NITRO_DIR, "networking.ts")
 /**
  * NitroUI bundler plugin. In development builds it starts the SDK before the app's entry runs and
  * routes the app's `nitro-networking` imports through a reporting WebSocket. Production builds
- * get nothing: the SDK is not bundled at all. `MB_DEVTOOLS_HUB_URL` overrides the hub address.
+ * get nothing: the SDK is not bundled at all. `WIRETRACE_HUB_URL` overrides the hub address.
  */
-const devtoolsPlugin = (context: BundlerPluginContext, options?: DevtoolsPluginOptions): DevtoolsPlugin | null => {
+const wiretracePlugin = (context: BundlerPluginContext, options?: DevtoolsPluginOptions): DevtoolsPlugin | null => {
   if (context.mode !== "development") return null
   const config = {
     app: options?.app ?? basename(context.root),
     platform: context.platform ?? "ios",
-    hubUrl: process.env.MB_DEVTOOLS_HUB_URL ?? null,
+    hubUrl: process.env.WIRETRACE_HUB_URL ?? null,
     hubPort: options?.hubPort ?? 8099,
   }
   return {
-    name: "mb-devtools",
+    name: "wiretrace",
     resolveId(source, importer) {
       if (source === CONFIG_ID) return RESOLVED_CONFIG_ID
       const fromSdk = importer?.startsWith(SDK_DIR) ?? false
@@ -65,4 +65,4 @@ const devtoolsPlugin = (context: BundlerPluginContext, options?: DevtoolsPluginO
   }
 }
 
-export default devtoolsPlugin
+export default wiretracePlugin

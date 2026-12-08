@@ -1,5 +1,5 @@
 [package]
-name = "mb-devtools-schema"
+name = "wiretrace-schema"
 edition.workspace = true
 version.workspace = true
 license.workspace = true

@@ -71,7 +71,7 @@ export const socketFactoryFor =
       socket.addEventListener("error", () => undefined)
       return { send: (text) => socket.send(text), close: () => socket.close() }
     }
-    throw new TypeError("mb-devtools: unsupported WebSocket class, expected a Nitro or standard WebSocket")
+    throw new TypeError("wiretrace: unsupported WebSocket class, expected a Nitro or standard WebSocket")
   }
 
 export interface TransportOptions {

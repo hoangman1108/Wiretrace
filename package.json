@@ -1,15 +1,15 @@
 {
-  "name": "mb-devtools",
+  "name": "wiretrace",
   "private": true,
   "workspaces": [
     "packages/*"
   ],
   "type": "module",
   "scripts": {
-    "hub": "cargo run --release -p mb-devtools --bin devtools -- hub",
-    "app": "cargo run --release -p mb-devtools-app",
+    "hub": "cargo run --release -p wiretrace --bin wiretrace -- hub",
+    "app": "cargo run --release -p wiretrace-app",
     "app:build": "cd crates/app && cargo tauri build --bundles app",
-    "devtools": "cargo run --release -q -p mb-devtools --bin devtools --",
+    "wiretrace": "cargo run --release -q -p wiretrace --bin wiretrace --",
     "test": "cargo test && bun test packages",
     "lint": "cargo clippy --all-targets --all-features -- -D warnings && oxlint packages",
     "fmt": "cargo fmt && oxfmt packages",

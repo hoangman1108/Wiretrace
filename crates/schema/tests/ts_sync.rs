@@ -1,18 +1,18 @@
 //! Keeps `packages/client/src/schema.gen.ts` equal to what ts-rs generates.
-//! Regenerate with `UPDATE_TS_BINDINGS=1 cargo test -p mb-devtools-schema`.
+//! Regenerate with `UPDATE_TS_BINDINGS=1 cargo test -p wiretrace-schema`.
 
 use std::path::PathBuf;
 
-use mb_devtools_schema::{
+use ts_rs::{Config, TS};
+use wiretrace_schema::{
     Body, BodyContent, BuildInfo, ClientMessage, CloseInitiator, DeviceInfo, Direction,
     ErrorReport, ErrorSource, Event, EventBase, EventId, EventKind, FailureInfo, HttpExchange,
     HttpOutcome, HttpRequest, HttpResponse, HubMessage, HubStamp, LogEntry, LogLevel, Platform,
     SessionId, SessionInfo, SocketId, WsClose, WsConnect, WsError, WsFrame, WsRef,
 };
-use ts_rs::{Config, TS};
 
 const HEADER: &str = "// Generated from crates/schema by ts-rs. Do not edit.\n\
-// Regenerate: UPDATE_TS_BINDINGS=1 cargo test -p mb-devtools-schema\n";
+// Regenerate: UPDATE_TS_BINDINGS=1 cargo test -p wiretrace-schema\n";
 
 fn push<T: TS>(cfg: &Config, out: &mut String) {
     out.push('\n');
@@ -27,8 +27,8 @@ fn push<T: TS>(cfg: &Config, out: &mut String) {
 fn render() -> String {
     let cfg = Config::new().with_large_int("number");
     let mut out = String::from(HEADER);
-    let version = mb_devtools_schema::SCHEMA_VERSION;
-    let redacted = mb_devtools_schema::REDACTED;
+    let version = wiretrace_schema::SCHEMA_VERSION;
+    let redacted = wiretrace_schema::REDACTED;
     out.push_str("\nexport const SCHEMA_VERSION = ");
     out.push_str(&version.to_string());
     out.push_str("\nexport const REDACTED = \"");
@@ -81,7 +81,7 @@ fn ts_bindings_are_in_sync() {
     assert!(
         actual == expected,
         "{} is out of date with crates/schema. \
-         Run: UPDATE_TS_BINDINGS=1 cargo test -p mb-devtools-schema",
+         Run: UPDATE_TS_BINDINGS=1 cargo test -p wiretrace-schema",
         path.display()
     );
 }
