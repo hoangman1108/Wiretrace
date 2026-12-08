@@ -57,17 +57,34 @@ describe("Redactor", () => {
     expect(custom.json({ wallet_address: "0xabc", amount: 1 })).toEqual({ wallet_address: "[redacted]", amount: 1 })
   })
 
-  test.each(["token", "access_token", "refreshToken", "fcm_token", "id_token", "csrf_token", "X-Auth-Token"])(
-    "token as the last segment is redacted: %s",
-    (key) => expect(redactor.isSensitiveKey(key)).toBe(true)
+  test.each([
+    "token",
+    "access_token",
+    "refreshToken",
+    "fcm_token",
+    "id_token",
+    "csrf_token",
+    "X-Auth-Token",
+    "accesstoken",
+    "authtoken",
+    "apitoken",
+  ])("token as the last segment is redacted: %s", (key) => expect(redactor.isSensitiveKey(key)).toBe(true))
+
+  test.each([
+    "token_symbol",
+    "token_id",
+    "tokenName",
+    "tokens",
+    "token_value",
+    "base_token",
+    "quote_token",
+    "baseToken",
+    "basetoken",
+  ])("token not last, plural or a crypto asset key is kept: %s", (key) =>
+    expect(redactor.isSensitiveKey(key)).toBe(false)
   )
 
-  test.each(["token_symbol", "token_id", "tokenName", "tokens", "base_token", "quote_token", "baseToken"])(
-    "token not last, plural or a crypto asset key is kept: %s",
-    (key) => expect(redactor.isSensitiveKey(key)).toBe(false)
-  )
-
-  test.each(["session", "two_fa_session", "face_session", "otpSession", "TwoFaSession"])(
+  test.each(["session", "two_fa_session", "face_session", "otpSession", "TwoFaSession", "otpsession"])(
     "session as the last segment is redacted: %s",
     (key) => expect(redactor.isSensitiveKey(key)).toBe(true)
   )

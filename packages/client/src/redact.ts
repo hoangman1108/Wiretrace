@@ -16,8 +16,11 @@ const SENSITIVE_KEY_PARTS = [
   "mnemonic",
 ]
 const SENSITIVE_KEYS = ["otp", "pin", "seed", "jwt", "apikey"]
-/** Redacted when the key's last segment is one of these: `access_token`, `otpSession`. */
-const SENSITIVE_LAST_SEGMENTS = new Set(["token", "session"])
+/**
+ * Redacted when the key's last segment ends with one of these: `access_token`, `otpSession`, and
+ * keys written as one word such as `authtoken`.
+ */
+const SENSITIVE_LAST_SEGMENT_ENDINGS = ["token", "session"]
 /** Crypto keys that end in `token` but name an asset, not a credential. */
 const ALLOWED_KEYS = ["base_token", "quote_token"]
 
@@ -56,7 +59,8 @@ export class Redactor {
     const normalized = segments.join("")
     if (this.redactKeys.has(normalized)) return true
     if (this.allowKeys.has(normalized)) return false
-    if (SENSITIVE_LAST_SEGMENTS.has(segments[segments.length - 1] ?? "")) return true
+    const last = segments[segments.length - 1] ?? ""
+    if (SENSITIVE_LAST_SEGMENT_ENDINGS.some((ending) => last.endsWith(ending))) return true
     return SENSITIVE_KEY_PARTS.some((part) => normalized.includes(part))
   }
 

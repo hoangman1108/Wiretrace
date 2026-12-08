@@ -54,7 +54,7 @@ Done on the device, before anything leaves the app. Values are replaced with `"[
 
 - Headers: `authorization`, `cookie`, `set-cookie`, `proxy-authorization`, `x-api-key`, and any header whose name contains `token`, `secret` or `session`.
 - URL query params and JSON keys (any depth, in HTTP bodies, WS frames and log args). A key is split into lower-case segments on `_`, `-`, `.` and camelCase boundaries (`refreshToken` and `refresh_token` are both `refresh`, `token`), and is redacted when:
-  - its last segment is `token` or `session`: `token`, `access_token`, `refreshToken`, `fcm_token`, `id_token`, `csrf_token`, `session`, `two_fa_session`, `face_session`, `otpSession`. Keys where it is not last or is plural are kept: `token_symbol`, `token_id`, `tokenName`, `tokens`, `sessionId`;
+  - its last segment ends with `token` or `session`, which also covers one-word keys such as `authtoken`: `token`, `access_token`, `refreshToken`, `fcm_token`, `id_token`, `csrf_token`, `session`, `two_fa_session`, `face_session`, `otpSession`. Keys where it is not last or is plural are kept: `token_symbol`, `token_id`, `token_value`, `tokenName`, `tokens`, `sessionId`;
   - its joined segments contain `secret`, `password`, `passcode`, `authorization`, `cookie`, `signature`, `privatekey` or `mnemonic`;
   - its joined segments equal `otp`, `pin`, `seed`, `jwt` or `apikey`.
 - Built-in allow list: `base_token` and `quote_token` are asset names, not credentials, and are kept.
