@@ -5,13 +5,13 @@ wiring in development builds and adds nothing to production builds.
 
 ## 1. Add the SDK
 
-Until `@wiretrace/client` is on npm, install it from a local checkout of this repo:
-
 ```bash
-bun add -d @wiretrace/client@file:/path/to/wiretrace/packages/client
+bun add -d @wiretrace/client
 ```
 
-Bun copies the package, so run `bun install` in the app again after changing the SDK.
+To try an unpublished SDK change, install from a local checkout instead:
+`bun add -d @wiretrace/client@file:/path/to/wiretrace/packages/client`. Bun copies the package, so
+run `bun install` in the app again after each change.
 
 ## 2. Register the plugin
 
@@ -59,8 +59,10 @@ Mac running both the dev server and the hub. That works for the iOS simulator an
 same Wi-Fi. Set `WIRETRACE_HUB_URL` before starting the dev server when it does not fit, for
 example the Android emulator (`ws://10.0.2.2:8099/ingest`) or a hub on another machine.
 
-When no hub is running the app works as usual: the SDK keeps the newest 2000 events in memory and
-retries every few seconds, then sends them once Wiretrace is open.
+When no hub answers within 5 s of app start, the SDK restores `fetch`, `console` and the error
+handlers, stops connecting and logs one line saying so; the app runs as if the SDK were not
+installed. Open Wiretrace and reload the app to capture again. Once connected, a lost hub is
+retried: the SDK keeps the newest 2000 events in memory and resends them when the hub is back.
 
 ## Things to know
 
