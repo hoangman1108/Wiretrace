@@ -2,3 +2,6 @@
 /.wiretrace
 node_modules
 /crates/app/gen
+/.devtools
+/promo
+*.tgz
