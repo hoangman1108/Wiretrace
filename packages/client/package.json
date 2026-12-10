@@ -1,8 +1,22 @@
 {
   "name": "@wiretrace/client",
   "version": "0.1.0",
-  "private": true,
   "description": "Dev-only instrumentation that streams fetch, WebSocket, console and errors to the wiretrace hub",
+  "keywords": [
+    "devtools",
+    "fetch",
+    "network-inspector",
+    "nitroui",
+    "websocket"
+  ],
+  "homepage": "https://github.com/hoangman1108/Wiretrace#readme",
+  "bugs": "https://github.com/hoangman1108/Wiretrace/issues",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hoangman1108/Wiretrace.git",
+    "directory": "packages/client"
+  },
   "files": [
     "src"
   ],
@@ -14,6 +28,22 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./nitro-plugin": "./src/nitro/plugin.ts"
+    "./nitro-plugin": "./src/nitro/plugin.ts",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "peerDependencies": {
+    "nitro-networking": ">=0.4.0",
+    "nitro-ui-dev": ">=0.4.0"
+  },
+  "peerDependenciesMeta": {
+    "nitro-networking": {
+      "optional": true
+    },
+    "nitro-ui-dev": {
+      "optional": true
+    }
   }
 }
