@@ -85,6 +85,10 @@ export interface TransportOptions {
   flushMs?: number
   retryMinMs?: number
   retryMaxMs?: number
+  /** How long the first connection may take before the SDK treats the hub as absent. */
+  giveUpMs?: number
+  /** Called once when the hub could not be reached at start; the transport is stopped by then. */
+  onGiveUp?: () => void
 }
 
 const BATCH_SIZE = 200
@@ -93,7 +97,8 @@ type State = "connecting" | "handshaking" | "open" | "waiting" | "stopped"
 
 /**
  * Streams events to the hub. Keeps the newest `bufferSize` events and resends everything the hub
- * does not have yet after each reconnect; the hub drops any seq it already stored.
+ * does not have yet after each reconnect; the hub drops any seq it already stored. If the first
+ * connection fails, the hub is not running: the transport stops for good instead of retrying.
  */
 export class HubTransport {
   private buffer: Event[] = []
@@ -102,6 +107,8 @@ export class HubTransport {
   private socket: HubSocket | undefined
   private flushTimer: unknown
   private retryTimer: unknown
+  private giveUpTimer: unknown
+  private connectedOnce = false
   private retryMs: number
 
   constructor(private readonly options: TransportOptions) {
@@ -109,7 +116,9 @@ export class HubTransport {
   }
 
   start(): void {
-    if (this.state === "waiting") this.connect()
+    if (this.state !== "waiting") return
+    this.giveUpTimer = runtime.setTimeout(() => this.giveUp(), this.options.giveUpMs ?? 5000)
+    this.connect()
   }
 
   push(event: Event): void {
@@ -127,6 +136,7 @@ export class HubTransport {
     this.state = "stopped"
     runtime.clearTimeout(this.flushTimer)
     runtime.clearTimeout(this.retryTimer)
+    runtime.clearTimeout(this.giveUpTimer)
     this.socket?.close()
     this.socket = undefined
   }
@@ -166,6 +176,8 @@ export class HubTransport {
     this.sentSeq = message.lastSeq
     this.buffer = this.buffer.filter((event) => event.seq > message.lastSeq)
     this.state = "open"
+    this.connectedOnce = true
+    runtime.clearTimeout(this.giveUpTimer)
     this.retryMs = this.options.retryMinMs ?? 1000
     this.flush()
   }
@@ -193,8 +205,18 @@ export class HubTransport {
     }
   }
 
+  private giveUp(): void {
+    if (this.state === "stopped" || this.connectedOnce) return
+    this.stop()
+    this.options.onGiveUp?.()
+  }
+
   private disconnected(): void {
     if (this.state === "stopped" || this.state === "waiting") return
+    if (!this.connectedOnce) {
+      this.giveUp()
+      return
+    }
     this.state = "waiting"
     this.socket = undefined
     runtime.clearTimeout(this.flushTimer)

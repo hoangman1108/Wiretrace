@@ -17,6 +17,9 @@ export interface ClientOptions {
   maxBodyBytes?: number
   maxFrameBytes?: number
   bufferSize?: number
+  /** Passed to the transport: the first connection's time limit and the no-hub callback. */
+  giveUpMs?: number
+  onGiveUp?: () => void
   /** For tests: fixes the clock and the session id. */
   now?: () => number
   sessionId?: string
@@ -66,6 +69,8 @@ export class DevtoolsClient {
       session,
       connect: options.connect,
       bufferSize: options.bufferSize ?? 2000,
+      ...(options.giveUpMs ? { giveUpMs: options.giveUpMs } : {}),
+      ...(options.onGiveUp ? { onGiveUp: options.onGiveUp } : {}),
     })
   }
 
