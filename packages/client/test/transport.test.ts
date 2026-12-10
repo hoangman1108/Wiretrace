@@ -28,16 +28,47 @@ describe("transport", () => {
     client.stop()
   })
 
-  test("events made while the hub is down are sent after it comes back", async () => {
+  test("no hub at start: the client gives up once and stops retrying", async () => {
     const hub = new FakeHub()
     hub.online = false
-    const client = startClient(hub, {})
+    let gaveUp = 0
+    const client = startClient(hub, { onGiveUp: () => (gaveUp += 1) })
     client.emit({ type: "log", level: "warn", message: "offline" })
     await settle()
-    expect(hub.events).toEqual([])
+    expect(gaveUp).toBe(1)
     hub.online = true
     await Bun.sleep(1100)
     await settle()
+    expect(hub.hellos).toEqual([])
+    expect(hub.events).toEqual([])
+  })
+
+  test("a hub that never answers hello is given up after giveUpMs", async () => {
+    const hub = new FakeHub()
+    let gaveUp = 0
+    const client = startClient(hub, {
+      giveUpMs: 30,
+      onGiveUp: () => (gaveUp += 1),
+      connect: () => ({ send: () => undefined, close: () => undefined }),
+    })
+    await settle()
+    expect(gaveUp).toBe(1)
+    client.stop()
+  })
+
+  test("once connected, a lost hub is retried rather than given up", async () => {
+    const hub = new FakeHub()
+    let gaveUp = 0
+    const client = startClient(hub, { giveUpMs: 30, onGiveUp: () => (gaveUp += 1) })
+    await settle()
+    hub.online = false
+    hub.disconnect()
+    client.emit({ type: "log", level: "warn", message: "offline" })
+    await settle()
+    hub.online = true
+    await Bun.sleep(1100)
+    await settle()
+    expect(gaveUp).toBe(0)
     expect(hub.events.map((event) => event.seq)).toEqual([1])
     client.stop()
   })
@@ -58,10 +89,10 @@ describe("transport", () => {
 
   test("the buffer keeps only the newest events", async () => {
     const hub = new FakeHub()
-    hub.online = false
     const client = startClient(hub, { bufferSize: 3 })
+    await settle()
+    hub.disconnect()
     for (let i = 0; i < 5; i++) client.emit({ type: "log", level: "log", message: String(i) })
-    hub.online = true
     await Bun.sleep(1100)
     await settle()
     expect(hub.events.map((event) => event.seq)).toEqual([3, 4, 5])

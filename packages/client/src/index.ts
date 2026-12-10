@@ -38,6 +38,11 @@ export interface WiretraceOptions {
   maxFrameBytes?: number
   /** Events kept while the hub is unreachable (default 2000). */
   bufferSize?: number
+  /**
+   * How long to wait for the hub at start (default 5000 ms). With no hub by then, the SDK restores
+   * every hook and stays off until the app reloads.
+   */
+  giveUpMs?: number
 }
 
 export interface Wiretrace {
@@ -50,10 +55,18 @@ export interface Wiretrace {
 
 /**
  * Starts streaming this app's fetch, WebSocket, console and error activity to the hub. Call it once,
- * in development builds only, before the app creates sockets or sends requests.
+ * in development builds only, before the app creates sockets or sends requests. When no hub answers
+ * at start, the SDK turns itself off and the app runs as if it were not installed.
  */
 export const startWiretrace = (options: WiretraceOptions): Wiretrace => {
   activeClient()?.stop()
+  const undo: (() => void)[] = []
+  const teardown = () => {
+    for (let i = undo.length - 1; i >= 0; i--) undo[i]?.()
+    undo.length = 0
+    client.stop()
+    if (activeClient() === client) setActiveClient(undefined)
+  }
   const client = new DevtoolsClient({
     hubUrl: options.hubUrl,
     app: options.app,
@@ -66,11 +79,15 @@ export const startWiretrace = (options: WiretraceOptions): Wiretrace => {
     ...(options.maxBodyBytes ? { maxBodyBytes: options.maxBodyBytes } : {}),
     ...(options.maxFrameBytes ? { maxFrameBytes: options.maxFrameBytes } : {}),
     ...(options.bufferSize ? { bufferSize: options.bufferSize } : {}),
+    ...(options.giveUpMs ? { giveUpMs: options.giveUpMs } : {}),
+    onGiveUp: () => {
+      teardown()
+      runtime.console?.info(`wiretrace: no hub at ${options.hubUrl}, SDK off. Open Wiretrace and reload the app.`)
+    },
   })
   setActiveClient(client)
   const current = () => (activeClient() === client ? client : undefined)
 
-  const undo: (() => void)[] = []
   const originalFetch = runtime.fetch
   if (options.fetch !== false && originalFetch) {
     runtime.fetch = instrumentFetch(originalFetch, current)
@@ -85,10 +102,6 @@ export const startWiretrace = (options: WiretraceOptions): Wiretrace => {
   return {
     sessionId: client.sessionId,
     reportError: (error, fatal = false) => recordError(client, error, "manual", fatal),
-    stop: () => {
-      for (let i = undo.length - 1; i >= 0; i--) undo[i]?.()
-      client.stop()
-      if (activeClient() === client) setActiveClient(undefined)
-    },
+    stop: teardown,
   }
 }
