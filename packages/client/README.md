@@ -29,3 +29,26 @@ dev server and reload the app.
   (e.g. `ws://10.0.2.2:8099/ingest`) before starting the dev server.
 
 Full guide: [docs/integrate-nitroui.md](https://github.com/hoangman1108/Wiretrace/blob/master/docs/integrate-nitroui.md).
+
+## React Native
+
+Expo or bare, anything bundled by Metro. Wrap the export of `metro.config.js`:
+
+```js
+const { getDefaultConfig } = require("expo/metro-config")
+const { withWiretrace } = require("@wiretrace/client/metro")
+
+module.exports = withWiretrace(getDefaultConfig(__dirname))
+```
+
+Options: `withWiretrace(config, { app: "my-app", hubPort: 8099 })`. Restart Metro and reload the
+app.
+
+- App code never imports the SDK. It starts before the app's entry in development bundles for
+  iOS and Android; production and web bundles do not contain it.
+- It captures `fetch`, `WebSocket`, `console` and uncaught errors. `XMLHttpRequest` is not
+  captured: give axios `adapter: "fetch"` to see its requests.
+- To keep it off the app's repository, `require` the SDK from a Wiretrace checkout and keep the
+  Metro change local; the guide shows how for Expo and bare React Native.
+
+Full guide: [docs/integrate-react-native.md](https://github.com/hoangman1108/Wiretrace/blob/master/docs/integrate-react-native.md).

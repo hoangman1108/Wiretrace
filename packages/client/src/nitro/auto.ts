@@ -2,8 +2,8 @@ import { WebSocket } from "nitro-networking"
 import { DevBundles } from "nitro-ui-dev"
 import config from "virtual:wiretrace/config"
 
+import { hubUrlFor } from "../hub-url"
 import { type Wiretrace, startWiretrace } from "../index"
-import { hubUrlFor } from "./hub-url"
 
 // The hub runs on the Mac that serves the dev bundle, so reuse the host the app already found.
 const hubUrl = config.hubUrl ?? hubUrlFor(DevBundles.getServerURL(), config.hubPort)

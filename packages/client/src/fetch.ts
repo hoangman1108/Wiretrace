@@ -29,7 +29,7 @@ export const headerRecord = (headers: unknown): Record<string, string> => {
   return out
 }
 
-const requestUrl = (input: unknown): string => {
+export const requestUrl = (input: unknown): string => {
   if (typeof input === "string") return input
   if (isRecord(input) && typeof input.url === "string") return input.url
   if (isRecord(input) && typeof input.href === "string") return input.href

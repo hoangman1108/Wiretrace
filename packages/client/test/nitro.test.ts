@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { join } from "node:path"
 
-import { hubUrlFor } from "../src/nitro/hub-url"
+import { hubUrlFor } from "../src/hub-url"
 import wiretracePlugin, { type BundlerPluginContext, type DevtoolsPlugin } from "../src/nitro/plugin"
 
 const NITRO_DIR = join(import.meta.dir, "../src/nitro")

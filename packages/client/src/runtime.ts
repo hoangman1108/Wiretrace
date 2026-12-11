@@ -3,6 +3,8 @@
  * Request or Response), React Native and browsers, so nothing here may assume a DOM.
  */
 
+import type { WebSocketClass } from "./transport"
+
 export type ConsoleMethod = "debug" | "log" | "info" | "warn" | "error"
 
 export type ConsoleLike = Record<ConsoleMethod, (...args: unknown[]) => void>
@@ -13,6 +15,7 @@ export type GlobalErrorHandler = (error: unknown, isFatal?: boolean) => void
 
 export interface RuntimeGlobals {
   fetch?: FetchLike
+  WebSocket?: WebSocketClass
   console?: ConsoleLike
   setTimeout(callback: () => void, ms?: number): unknown
   clearTimeout(timer: unknown): void

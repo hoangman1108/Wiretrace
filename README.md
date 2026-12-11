@@ -11,19 +11,20 @@ app (SDK) --ws--> hub --> .wiretrace/sessions/<session-id>.jsonl
               Wiretrace.app  CLI       MCP server
 ```
 
-The SDK runs on NitroUI today and is written against the standard `fetch`, `WebSocket` and
-`console`, so React Native and web apps are the next targets.
+The SDK runs on NitroUI and React Native (Expo or bare, through Metro). It is written against the
+standard `fetch`, `WebSocket` and `console`, so web apps are the next target.
 
 ## Layout
 
-| Path                        | What                                                         |
-| --------------------------- | ------------------------------------------------------------ |
-| `crates/schema`             | The event schema (Rust + serde), source of truth             |
-| `crates/wiretrace`          | The `wiretrace` binary: hub, web UI, CLI and MCP server      |
-| `crates/app`                | `Wiretrace.app`, the macOS app (Tauri) that runs the hub     |
-| `packages/client`           | `@wiretrace/client`, the TypeScript SDK that runs in the app |
-| `docs/schema.md`            | Event format, redaction rules and wire protocol              |
-| `docs/integrate-nitroui.md` | Adding the SDK to a NitroUI app                              |
+| Path                             | What                                                         |
+| -------------------------------- | ------------------------------------------------------------ |
+| `crates/schema`                  | The event schema (Rust + serde), source of truth             |
+| `crates/wiretrace`               | The `wiretrace` binary: hub, web UI, CLI and MCP server      |
+| `crates/app`                     | `Wiretrace.app`, the macOS app (Tauri) that runs the hub     |
+| `packages/client`                | `@wiretrace/client`, the TypeScript SDK that runs in the app |
+| `docs/schema.md`                 | Event format, redaction rules and wire protocol              |
+| `docs/integrate-nitroui.md`      | Adding the SDK to a NitroUI app                              |
+| `docs/integrate-react-native.md` | Adding the SDK to a React Native app, Expo or bare           |
 
 ## Setup
 
@@ -69,7 +70,8 @@ It listens on `0.0.0.0:8099` (`--port` or `WIRETRACE_PORT` to change), advertise
 
 Sessions go to `.wiretrace/sessions/` in this repo (`--dir` or `WIRETRACE_DIR` to change).
 
-To add the SDK to an app, see [docs/integrate-nitroui.md](docs/integrate-nitroui.md).
+To add the SDK to an app, see [docs/integrate-nitroui.md](docs/integrate-nitroui.md) or
+[docs/integrate-react-native.md](docs/integrate-react-native.md).
 
 ## CLI
 
