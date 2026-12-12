@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import { mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -60,10 +60,31 @@ describe("withWiretrace", () => {
 
   test("keeps the app entry of each platform apart", () => {
     const config = wiretrace()
-    resolve(config, `${root}/.`, "./index.ios", "ios")
-    resolve(config, `${root}/.`, "./index.android", "android")
-    expect(resolve(config, ENTRY, "wiretrace:app-entry", "ios").filePath).toBe(appFile("./index.ios"))
-    expect(resolve(config, ENTRY, "wiretrace:app-entry", "android").filePath).toBe(appFile("./index.android"))
+    resolve(config, `${root}/.`, "./index", "ios")
+    resolve(config, `${root}/.`, "./.expo/.virtual-metro-entry", "android")
+    expect(resolve(config, ENTRY, "wiretrace:app-entry", "ios").filePath).toBe(appFile("./index"))
+    expect(resolve(config, ENTRY, "wiretrace:app-entry", "android").filePath).toBe(
+      appFile("./.expo/.virtual-metro-entry")
+    )
+  })
+
+  test("knows the main entry by the names Expo, the React Native CLI and package.json give it", () => {
+    writeFileSync(join(root, "package.json"), JSON.stringify({ main: "expo-router/entry.js" }))
+    const config = wiretrace()
+    const names = [
+      "./index.js",
+      "./.expo/.virtual-metro-entry",
+      "./node_modules/expo-router/entry",
+      "./node_modules/.bun/expo-router@58.0.29+c1129bcd/node_modules/expo-router/entry",
+    ]
+    for (const name of names) {
+      expect(resolve(config, `${root}/.`, name).filePath).toBe(ENTRY)
+    }
+  })
+
+  test("leaves lazy bundles alone, such as Expo Router's async routes", () => {
+    const config = wiretrace()
+    expect(resolve(config, `${root}/.`, "./src/app/(tabs)/index").filePath).toBe(appFile("./src/app/(tabs)/index"))
   })
 
   test("leaves production, web and non-entry resolutions alone", () => {

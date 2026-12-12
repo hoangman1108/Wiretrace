@@ -21,20 +21,49 @@ const NATIVE_PLATFORMS = new Set(["ios", "android"])
  * @typedef {{ app?: string, hubPort?: number }} WiretraceMetroOptions
  */
 
+const SOURCE_EXTENSION = /\.(?:[cm]?js|jsx|tsx?)$/
+/** @param {string} name */
+const withoutExtension = (name) => name.replace(SOURCE_EXTENSION, "")
+
 /**
- * Metro resolves a bundle's entry from `<root>/.` and names it after the URL path, which always
- * starts with `./`. Metro's own module system and async-require module are resolved from there
- * too, but under bare names such as `metro:runtime/polyfills/require`.
+ * Tells whether Metro was asked for a native app's main bundle. Metro names an entry after the URL
+ * path, with `./` in front. Expo asks for `.expo/.virtual-metro-entry`, React Native's CLI for
+ * `index`, and older Expo for the `main` of package.json. When `main` is a file in a package, the
+ * path runs through node_modules, through Bun's or pnpm's store when they install it.
+ * @param {string} projectRoot
+ * @returns {(moduleName: string) => boolean}
+ */
+const mainEntryMatcher = (projectRoot) => {
+  const names = new Set(["./index", "./.expo/.virtual-metro-entry"])
+  let main
+  try {
+    main = JSON.parse(readFileSync(join(projectRoot, "package.json"), "utf8")).main
+  } catch {
+    // No package.json: the two names above are all Metro can be asked for.
+  }
+  const mainPath = typeof main === "string" ? withoutExtension(main.replace(/^\.\//, "")) : undefined
+  if (mainPath) names.add(`./${mainPath}`)
+  return (moduleName) => {
+    const name = withoutExtension(moduleName)
+    return names.has(name) || (mainPath !== undefined && name.endsWith(`/node_modules/${mainPath}`))
+  }
+}
+
+/**
+ * Metro resolves every bundle's entry from `<root>/.`: the main bundle, but also each lazy bundle
+ * an async import loads (Expo Router splits routes this way), and its own runtime modules under
+ * bare names such as `metro:runtime/polyfills/require`. Only the main bundle gets the SDK.
  * @param {ResolutionContext} context
  * @param {string} moduleName
  * @param {string | null} platform
+ * @param {(moduleName: string) => boolean} isMainName
  */
-const isBundleEntry = (context, moduleName, platform) =>
+const isMainEntry = (context, moduleName, platform, isMainName) =>
   context.dev &&
   platform !== null &&
   NATIVE_PLATFORMS.has(platform) &&
   context.originModulePath.endsWith("/.") &&
-  moduleName.startsWith("./")
+  isMainName(moduleName)
 
 /**
  * @param {string} path
@@ -88,6 +117,7 @@ const withWiretrace = (config, options = {}) => {
     hubUrl: process.env.WIRETRACE_HUB_URL ?? null,
     hubPort: options.hubPort ?? 8099,
   })
+  const isMainName = mainEntryMatcher(projectRoot)
   const upstream = config.resolver?.resolveRequest ?? undefined
   /** The app's own entry per platform, which `wiretrace:app-entry` stands for. */
   const appEntries = new Map()
@@ -106,7 +136,7 @@ const withWiretrace = (config, options = {}) => {
         ? { ...context, originModulePath: join(projectRoot, "package.json") }
         : context
     const resolution = (upstream ?? context.resolveRequest)(from, moduleName, platform)
-    if (resolution.type !== "sourceFile" || !isBundleEntry(context, moduleName, platform)) return resolution
+    if (resolution.type !== "sourceFile" || !isMainEntry(context, moduleName, platform, isMainName)) return resolution
     appEntries.set(platform, resolution)
     return { type: "sourceFile", filePath: ENTRY }
   }

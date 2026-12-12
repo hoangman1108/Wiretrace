@@ -93,10 +93,11 @@ defaults to the project folder's name.
 
 ## How it works
 
-- Metro resolves each bundle's entry through the config's resolver. In development bundles for
-  iOS and Android, `withWiretrace` answers with the SDK's `src/react-native/entry.ts`, which
-  starts the SDK and then imports the app's real entry. The app's entry file is not changed, so
-  its line numbers stay the same.
+- Metro resolves each bundle's entry through the config's resolver. For the main bundle of a
+  development build on iOS or Android, `withWiretrace` answers with the SDK's
+  `src/react-native/entry.ts`, which starts the SDK and then imports the app's real entry. The
+  app's entry file is not changed, so its line numbers stay the same. Lazy bundles, such as
+  Expo Router's async routes, are left as they are.
 - The start options (app name, hub URL) go to `node_modules/.cache/wiretrace/config.js` in the
   app, written when Metro loads its config.
 - A checkout outside the app is added to Metro's `watchFolders`, and the SDK's `react-native`
