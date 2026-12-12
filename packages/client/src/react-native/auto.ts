@@ -1,10 +1,9 @@
 import { Platform, TurboModuleRegistry } from "react-native"
 import config from "wiretrace:config"
 
-import { requestUrl } from "../fetch"
 import { hubUrlFor } from "../hub-url"
 import { type Wiretrace, startWiretrace } from "../index"
-import { type FetchLike, runtime } from "../runtime"
+import { runtime } from "../runtime"
 import type { WebSocketClass } from "../transport"
 import { wrapWebSocket } from "../websocket"
 
@@ -23,11 +22,6 @@ const devServer = authorityOf(bundleUrl)
  */
 const isDevServer = (url: string): boolean => devServer !== undefined && authorityOf(url) === devServer
 
-const reportingFetch =
-  (appFetch: FetchLike, reporting: FetchLike): FetchLike =>
-  (input, init) =>
-    isDevServer(requestUrl(input)) ? appFetch(input, init) : reporting(input, init)
-
 const reportingWebSocket = (AppWebSocket: WebSocketClass): WebSocketClass => {
   const Reporting = wrapWebSocket(AppWebSocket)
   return new Proxy(AppWebSocket, {
@@ -40,15 +34,14 @@ const start = (): Wiretrace | undefined => {
   // The hub runs on the Mac that serves the bundle, so reuse the host the app already reached.
   const hubUrl = config.hubUrl ?? hubUrlFor(bundleUrl, config.hubPort)
   const AppWebSocket = runtime.WebSocket
-  const appFetch = runtime.fetch
   if (!hubUrl || !AppWebSocket) return undefined
   const wiretrace = startWiretrace({
     hubUrl,
     app: config.app,
     platform: Platform.OS === "android" ? "android" : "ios",
     WebSocket: AppWebSocket,
+    ignoreUrl: isDevServer,
   })
-  if (appFetch && runtime.fetch) runtime.fetch = reportingFetch(appFetch, runtime.fetch)
   runtime.WebSocket = reportingWebSocket(AppWebSocket)
   return wiretrace
 }

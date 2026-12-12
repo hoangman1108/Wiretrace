@@ -16,6 +16,8 @@ export type GlobalErrorHandler = (error: unknown, isFatal?: boolean) => void
 export interface RuntimeGlobals {
   fetch?: FetchLike
   WebSocket?: WebSocketClass
+  /** React Native and browsers. */
+  XMLHttpRequest?: unknown
   console?: ConsoleLike
   setTimeout(callback: () => void, ms?: number): unknown
   clearTimeout(timer: unknown): void

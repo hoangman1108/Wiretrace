@@ -29,14 +29,14 @@ export const headerRecord = (headers: unknown): Record<string, string> => {
   return out
 }
 
-export const requestUrl = (input: unknown): string => {
+const requestUrl = (input: unknown): string => {
   if (typeof input === "string") return input
   if (isRecord(input) && typeof input.url === "string") return input.url
   if (isRecord(input) && typeof input.href === "string") return input.href
   return String(input)
 }
 
-const BINARY_TYPES = /^(image|audio|video|font)\/|octet-stream|application\/(pdf|zip|gzip|protobuf|x-protobuf)/
+export const BINARY_TYPES = /^(image|audio|video|font)\/|octet-stream|application\/(pdf|zip|gzip|protobuf|x-protobuf)/
 
 interface ResponseLike {
   status: number
@@ -69,15 +69,34 @@ const errorInfo = (error: unknown) => ({
   message: error instanceof Error ? error.message : String(error),
 })
 
+/** How many instrumented fetch calls are starting right now, on this thread. */
+let starting = 0
+
+/**
+ * True while a fetch is being started. React Native's fetch polyfill sends an XMLHttpRequest
+ * inside that call, which the XHR wrapper then leaves to this one.
+ */
+export const isInsideFetch = (): boolean => starting > 0
+
+const startFetch = (original: FetchLike, input: unknown, init: unknown): Promise<unknown> => {
+  starting++
+  try {
+    return original(input, init)
+  } finally {
+    starting--
+  }
+}
+
 /**
  * Wraps a fetch so each request becomes one `http` event. The response body is read from a clone,
  * so the app's response is untouched and returned as soon as the original fetch resolves.
+ * Requests to URLs `ignore` matches go straight to the original fetch.
  */
 export const instrumentFetch =
-  (original: FetchLike, client: () => DevtoolsClient | undefined): FetchLike =>
+  (original: FetchLike, client: () => DevtoolsClient | undefined, ignore = (_url: string) => false): FetchLike =>
   async (input, init) => {
     const active = client()
-    if (!active) return original(input, init)
+    if (!active || ignore(requestUrl(input))) return original(input, init)
     const ts = active.now()
     const started = monotonicNow()
     const options = isRecord(init) ? init : {}
@@ -97,7 +116,7 @@ export const instrumentFetch =
 
     let response: unknown
     try {
-      response = await original(input, init)
+      response = await startFetch(original, input, init)
     } catch (error) {
       active.emit({ type: "http", ...base, error: errorInfo(error), durationMs: monotonicNow() - started }, ts)
       throw error

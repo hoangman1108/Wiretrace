@@ -5,6 +5,7 @@ import { instrumentFetch } from "./fetch"
 import { runtime } from "./runtime"
 import type { BuildInfo, DeviceInfo, Platform } from "./schema.gen"
 import { type WebSocketClass, socketFactoryFor } from "./transport"
+import { instrumentXhr, isXhrClass } from "./xhr"
 
 export type * from "./schema.gen"
 export { REDACTED, SCHEMA_VERSION } from "./schema.gen"
@@ -24,6 +25,10 @@ export interface WiretraceOptions {
   WebSocket: WebSocketClass
   /** Wrap `globalThis.fetch` (default true). */
   fetch?: boolean
+  /** Report `XMLHttpRequest`, where the host has it (default true). axios uses it by default. */
+  xhr?: boolean
+  /** Requests to matching URLs are not reported, such as the dev server's own traffic. */
+  ignoreUrl?: (url: string) => boolean
   /** Report console calls (default true). */
   console?: boolean
   /** Hook global error handlers where the host has them (default true). */
@@ -49,14 +54,15 @@ export interface Wiretrace {
   readonly sessionId: string
   /** Records a caught or fatal error, e.g. from the app's crash handler. */
   reportError(error: unknown, fatal?: boolean): void
-  /** Restores fetch, console and error handlers and disconnects. */
+  /** Restores fetch, XMLHttpRequest, console and error handlers and disconnects. */
   stop(): void
 }
 
 /**
- * Starts streaming this app's fetch, WebSocket, console and error activity to the hub. Call it once,
- * in development builds only, before the app creates sockets or sends requests. When no hub answers
- * at start, the SDK turns itself off and the app runs as if it were not installed.
+ * Starts streaming this app's fetch, XMLHttpRequest, WebSocket, console and error activity to the
+ * hub. Call it once, in development builds only, before the app creates sockets or sends requests.
+ * When no hub answers at start, the SDK turns itself off and the app runs as if it were not
+ * installed.
  */
 export const startWiretrace = (options: WiretraceOptions): Wiretrace => {
   activeClient()?.stop()
@@ -88,12 +94,16 @@ export const startWiretrace = (options: WiretraceOptions): Wiretrace => {
   setActiveClient(client)
   const current = () => (activeClient() === client ? client : undefined)
 
+  const ignoreUrl = options.ignoreUrl ?? (() => false)
   const originalFetch = runtime.fetch
   if (options.fetch !== false && originalFetch) {
-    runtime.fetch = instrumentFetch(originalFetch, current)
+    runtime.fetch = instrumentFetch(originalFetch, current, ignoreUrl)
     undo.push(() => {
       runtime.fetch = originalFetch
     })
+  }
+  if (options.xhr !== false && isXhrClass(runtime.XMLHttpRequest)) {
+    undo.push(instrumentXhr(runtime.XMLHttpRequest, current, ignoreUrl))
   }
   if (options.console !== false && runtime.console) undo.push(instrumentConsole(runtime.console, current))
   if (options.errors !== false) undo.push(instrumentErrors(runtime, current))

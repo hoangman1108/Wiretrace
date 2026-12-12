@@ -46,8 +46,7 @@ app.
 
 - App code never imports the SDK. It starts before the app's entry in development bundles for
   iOS and Android; production and web bundles do not contain it.
-- It captures `fetch`, `WebSocket`, `console` and uncaught errors. `XMLHttpRequest` is not
-  captured: give axios `adapter: "fetch"` to see its requests.
+- It captures `fetch`, `XMLHttpRequest` (axios), `WebSocket`, `console` and uncaught errors.
 - To keep it off the app's repository, `require` the SDK from a Wiretrace checkout and keep the
   Metro change local; the guide shows how for Expo and bare React Native.
 
