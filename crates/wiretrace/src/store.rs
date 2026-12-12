@@ -1,4 +1,6 @@
-//! Session files: `<dir>/sessions/<sessionId>.jsonl`.
+//! Session files: `<dir>/sessions/<sessionId>.jsonl`, plus an optional
+//! `<sessionId>.meta.json` holding what the user set on the session (its name).
+//! The JSONL file stays exactly what the app sent.
 //!
 //! The hub writes through [`SessionWriter`]. The CLI, MCP server and web UI
 //! read through the free functions, which parse lines loosely as JSON so a
@@ -41,6 +43,23 @@ impl DataDir {
         validate_session_id(session_id)?;
         Ok(self.sessions().join(format!("{session_id}.jsonl")))
     }
+
+    /// # Errors
+    /// Fails when `session_id` is not a valid session id.
+    pub fn meta_file(&self, session_id: &str) -> Result<PathBuf> {
+        validate_session_id(session_id)?;
+        Ok(self.sessions().join(format!("{session_id}.meta.json")))
+    }
+}
+
+/// Longest session name accepted, in characters.
+pub const MAX_NAME_CHARS: usize = 80;
+
+/// What the user set on a session, kept beside its JSONL file.
+#[derive(Debug, Default, Serialize, Deserialize)]
+struct SessionMeta {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    name: Option<String>,
 }
 
 /// Session ids become file names, so only `[A-Za-z0-9_-]` is accepted.
@@ -195,6 +214,8 @@ pub fn now_ms() -> u64 {
 #[serde(rename_all = "camelCase")]
 pub struct SessionSummary {
     pub id: String,
+    /// Set by the user with `wiretrace rename` or the web UI.
+    pub name: Option<String>,
     pub app: Option<String>,
     pub platform: Option<String>,
     pub device: Option<String>,
@@ -229,7 +250,9 @@ pub async fn list_sessions(dir: &DataDir) -> Result<Vec<SessionSummary>> {
                 u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX)
             });
         let text = fs::read_to_string(&path).await.unwrap_or_default();
-        sessions.push(summarize(id, &text, updated_at));
+        let mut summary = summarize(id, &text, updated_at);
+        summary.name = read_meta(dir, &summary.id).await.name;
+        sessions.push(summary);
     }
     sessions.sort_by(|a, b| {
         b.updated_at
@@ -261,6 +284,7 @@ fn summarize(id: String, text: &str, updated_at: u64) -> SessionSummary {
             .map(str::to_owned)
     };
     SessionSummary {
+        name: None,
         app: field("/app"),
         platform: field("/platform"),
         device: field("/device/model"),
@@ -299,7 +323,7 @@ pub async fn read_session(dir: &DataDir, session_id: &str) -> Result<Vec<Value>>
     Ok(parse_lines(&text))
 }
 
-/// Removes a session file.
+/// Removes a session file and its meta file.
 ///
 /// # Errors
 /// Fails when the id is invalid or the session does not exist.
@@ -307,7 +331,78 @@ pub async fn delete_session(dir: &DataDir, session_id: &str) -> Result<()> {
     let path = dir.session_file(session_id)?;
     fs::remove_file(&path)
         .await
-        .with_context(|| format!("session {session_id} not found at {}", path.display()))
+        .with_context(|| format!("session {session_id} not found at {}", path.display()))?;
+    remove_if_exists(&dir.meta_file(session_id)?).await
+}
+
+async fn remove_if_exists(path: &Path) -> Result<()> {
+    match fs::remove_file(path).await {
+        Err(error) if error.kind() != ErrorKind::NotFound => {
+            Err(error).with_context(|| format!("remove {}", path.display()))
+        }
+        _ => Ok(()),
+    }
+}
+
+/// A missing or unreadable meta file reads as no meta: the session still lists.
+async fn read_meta(dir: &DataDir, session_id: &str) -> SessionMeta {
+    let Ok(path) = dir.meta_file(session_id) else {
+        return SessionMeta::default();
+    };
+    let Ok(text) = fs::read_to_string(&path).await else {
+        return SessionMeta::default();
+    };
+    serde_json::from_str(&text).unwrap_or_else(|error| {
+        tracing::warn!(path = %path.display(), %error, "ignoring unreadable session meta");
+        SessionMeta::default()
+    })
+}
+
+/// Trims `name`; an empty name means none.
+///
+/// # Errors
+/// Fails when the name is too long or holds control characters.
+pub fn normalize_name(name: &str) -> Result<Option<String>> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Ok(None);
+    }
+    if name.chars().count() > MAX_NAME_CHARS {
+        bail!("session name is longer than {MAX_NAME_CHARS} characters");
+    }
+    if name.chars().any(char::is_control) {
+        bail!("session name must not contain control characters such as newlines");
+    }
+    Ok(Some(name.to_owned()))
+}
+
+/// Names a session, or clears its name when `name` is blank. Returns the stored name.
+///
+/// # Errors
+/// Fails when the session does not exist, the name is invalid, or the meta file cannot be written.
+pub async fn rename_session(dir: &DataDir, session_id: &str, name: &str) -> Result<Option<String>> {
+    let session = dir.session_file(session_id)?;
+    if !fs::try_exists(&session).await.unwrap_or(false) {
+        bail!("session {session_id} not found at {}", session.display());
+    }
+    let path = dir.meta_file(session_id)?;
+    let Some(name) = normalize_name(name)? else {
+        remove_if_exists(&path).await?;
+        return Ok(None);
+    };
+    let meta = SessionMeta {
+        name: Some(name.clone()),
+    };
+    // Written aside then renamed, so a reader never sees half a file.
+    let temp = path.with_extension("json.tmp");
+    let text = serde_json::to_string(&meta).context("serialize session meta")?;
+    fs::write(&temp, text)
+        .await
+        .with_context(|| format!("write {}", temp.display()))?;
+    fs::rename(&temp, &path)
+        .await
+        .with_context(|| format!("write {}", path.display()))?;
+    Ok(Some(name))
 }
 
 pub fn parse_lines(text: &str) -> Vec<Value> {

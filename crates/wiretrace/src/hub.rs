@@ -1,6 +1,6 @@
 //! The hub: WebSocket ingest from apps, JSONL storage, the web UI and its live feed.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
@@ -13,13 +13,13 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{delete, get};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use tokio::sync::{Mutex, broadcast};
 use wiretrace_schema::{Event, HubMessage};
 
-use crate::store::{self, DataDir, SessionWriter};
+use crate::store::{self, DataDir, SessionSummary, SessionWriter};
 
 pub const DEFAULT_PORT: u16 = 8099;
 pub const BONJOUR_TYPE: &str = "_wiretrace._tcp.local.";
@@ -70,6 +70,19 @@ impl HubState {
         Ok(writer)
     }
 
+    /// Sessions an app is connected to right now. The map holds one reference to each
+    /// writer; every open ingest connection holds another.
+    async fn connected(&self) -> HashSet<String> {
+        let writers = self.writers.lock().await;
+        let mut ids = HashSet::new();
+        for (id, writer) in writers.iter() {
+            if Arc::strong_count(writer) > 1 {
+                ids.insert(id.clone());
+            }
+        }
+        ids
+    }
+
     fn publish(&self, message: &Value) {
         // No receivers just means no web UI is open.
         let _ = self.live.send(message.to_string());
@@ -83,7 +96,10 @@ pub fn router(state: Arc<HubState>) -> Router {
         .route("/", get(|| async { Html(UI_HTML) }))
         .route("/live", get(live))
         .route("/api/sessions", get(api_sessions))
-        .route("/api/sessions/{id}", delete(api_delete_session))
+        .route(
+            "/api/sessions/{id}",
+            delete(api_delete_session).patch(api_rename_session),
+        )
         .route("/api/sessions/{id}/events", get(api_session_events))
         .route("/api/events/{id}", get(api_event))
         .route_layer(middleware::from_fn_with_state(
@@ -294,6 +310,8 @@ async fn ingest(
         if let Err(error) = ingest_loop(socket, &state, peer).await {
             tracing::warn!(%peer, "ingest connection closed: {error:#}");
         }
+        // The connection's writer is dropped by now, so the session reads as offline.
+        state.publish(&json!({ "t": "sessions" }));
     })
 }
 
@@ -389,11 +407,49 @@ fn not_found(error: &anyhow::Error) -> ApiError {
     ApiError(StatusCode::NOT_FOUND, format!("{error:#}"))
 }
 
+/// A session as the hub sees it: the stored summary, and whether its app is connected.
+#[derive(Debug, Serialize)]
+struct HubSession {
+    #[serde(flatten)]
+    summary: SessionSummary,
+    live: bool,
+}
+
 async fn api_sessions(State(state): State<Arc<HubState>>) -> Result<Response, ApiError> {
     let sessions = store::list_sessions(&state.dir)
         .await
         .map_err(|error| ApiError(StatusCode::INTERNAL_SERVER_ERROR, format!("{error:#}")))?;
+    let connected = state.connected().await;
+    let sessions: Vec<HubSession> = sessions
+        .into_iter()
+        .map(|summary| HubSession {
+            live: connected.contains(&summary.id),
+            summary,
+        })
+        .collect();
     Ok(axum::Json(sessions).into_response())
+}
+
+#[derive(Debug, Deserialize)]
+struct RenameBody {
+    /// A blank or missing name clears the session's name.
+    name: Option<String>,
+}
+
+/// `PATCH /api/sessions/{id}` with `{"name": "..."}`.
+async fn api_rename_session(
+    State(state): State<Arc<HubState>>,
+    Path(id): Path<String>,
+    axum::Json(body): axum::Json<RenameBody>,
+) -> Result<Response, ApiError> {
+    let name = body.name.unwrap_or_default();
+    store::normalize_name(&name)
+        .map_err(|error| ApiError(StatusCode::BAD_REQUEST, format!("{error:#}")))?;
+    let name = store::rename_session(&state.dir, &id, &name)
+        .await
+        .map_err(|e| not_found(&e))?;
+    state.publish(&json!({ "t": "sessions" }));
+    Ok(axum::Json(json!({ "id": id, "name": name })).into_response())
 }
 
 #[derive(Debug, Deserialize)]

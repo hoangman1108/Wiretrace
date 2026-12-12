@@ -9,6 +9,7 @@ The source of truth is the Rust crate [`crates/schema`](../crates/schema/src/lib
 - Line 1 is the `session` event. Every other line is one event, in `seq` order.
 - `sessionId` is `YYYYMMDD-HHMMSS-<4 random chars>` in device local time, so `ls` sorts sessions by start.
 - Event `id` is `<sessionId>.<seq>`, unique across sessions. The CLI and MCP take this id.
+- A session the user named also has `.wiretrace/sessions/<sessionId>.meta.json`, `{"name": "..."}`. The JSONL file is never rewritten; a session without a meta file has no name.
 
 ## Common fields
 

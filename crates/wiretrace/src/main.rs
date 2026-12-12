@@ -10,7 +10,11 @@ async fn main() -> ExitCode {
     let cli = Cli::parse();
     let default_level = match cli.command {
         Command::Hub { .. } => "info",
-        Command::Sessions { .. } | Command::Tail(_) | Command::Show { .. } | Command::Mcp => "warn",
+        Command::Sessions { .. }
+        | Command::Rename { .. }
+        | Command::Tail(_)
+        | Command::Show { .. }
+        | Command::Mcp => "warn",
     };
     tracing_subscriber::fmt()
         .with_env_filter(

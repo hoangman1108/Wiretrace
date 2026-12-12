@@ -75,7 +75,8 @@ fn tool_error(error: &anyhow::Error) -> CallToolResult {
 impl DevtoolsMcp {
     #[tool(
         description = "List captured app sessions (one per app launch), most recent first: id, \
-                       app, platform, device, version, event count."
+                       name the user gave it (or null), app, platform, device, version, event \
+                       count."
     )]
     async fn list_sessions(
         &self,
