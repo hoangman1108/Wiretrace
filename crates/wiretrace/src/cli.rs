@@ -49,6 +49,14 @@ pub enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Name a session, as shown by `sessions`, the web UI and the MCP server
+    Rename {
+        /// Session id, as printed by `sessions`
+        session: String,
+        /// The new name; leave it out or pass "" to clear the name
+        #[arg(default_value = "")]
+        name: String,
+    },
     /// Print the last events of a session, optionally following new ones
     Tail(TailArgs),
     /// Print one event as pretty JSON
@@ -132,6 +140,7 @@ pub async fn run(cli: Cli) -> Result<()> {
             .await
         }
         Command::Sessions { limit, json } => sessions(&dir, limit, json).await,
+        Command::Rename { session, name } => rename(&dir, &session, &name).await,
         Command::Tail(args) => tail(&dir, &args).await,
         Command::Show { id } => show(&dir, &id).await,
         Command::Mcp => crate::mcp::run(dir).await,
@@ -166,7 +175,7 @@ async fn sessions(dir: &DataDir, limit: usize, json: bool) -> Result<()> {
 
 fn session_row(session: &SessionSummary) -> String {
     let field = |value: &Option<String>| value.clone().unwrap_or_else(|| "-".to_owned());
-    format!(
+    let row = format!(
         "{}  {:<14} {:<8} {:<14} {:<8} {} events",
         session.id,
         field(&session.app),
@@ -174,7 +183,21 @@ fn session_row(session: &SessionSummary) -> String {
         field(&session.device),
         field(&session.version),
         session.events
-    )
+    );
+    match &session.name {
+        Some(name) => format!("{row}  \"{name}\""),
+        None => row,
+    }
+}
+
+async fn rename(dir: &DataDir, session: &str, name: &str) -> Result<()> {
+    let name = store::rename_session(dir, session, name).await?;
+    let mut out = std::io::stdout().lock();
+    match name {
+        Some(name) => writeln!(out, "{session} is now \"{name}\"")?,
+        None => writeln!(out, "{session} has no name")?,
+    }
+    Ok(())
 }
 
 async fn tail(dir: &DataDir, args: &TailArgs) -> Result<()> {

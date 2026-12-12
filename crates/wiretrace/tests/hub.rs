@@ -105,9 +105,25 @@ async fn http_get(address: SocketAddr, path: &str) -> (u16, String) {
 }
 
 async fn http(address: SocketAddr, method: &str, path: &str) -> (u16, String) {
+    send_request(address, method, path, "").await
+}
+
+async fn patch_name(address: SocketAddr, session: &str, body: &Value) -> (u16, String) {
+    let headers = "Content-Type: application/json\r\n";
+    let path = format!("/api/sessions/{session}");
+    let request = format!(
+        "{headers}Content-Length: {}\r\n\r\n{body}",
+        body.to_string().len()
+    );
+    send_request(address, "PATCH", &path, &request).await
+}
+
+/// `rest` is extra header lines and the body; empty for a bodyless request.
+async fn send_request(address: SocketAddr, method: &str, path: &str, rest: &str) -> (u16, String) {
     let mut stream = TcpStream::connect(address).await.unwrap();
+    let rest = if rest.is_empty() { "\r\n" } else { rest };
     let request =
-        format!("{method} {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
+        format!("{method} {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n{rest}");
     stream.write_all(request.as_bytes()).await.unwrap();
     let mut response = String::new();
     stream.read_to_string(&mut response).await.unwrap();
@@ -347,4 +363,117 @@ async fn ingest_accepts_browser_apps_from_any_origin() {
         .insert("Origin", "http://localhost:3000".parse().unwrap());
     let (mut app, _) = connect_async(request).await.unwrap();
     assert_eq!(hello(&mut app, SESSION).await["lastSeq"], 0);
+}
+
+async fn sessions_json(address: SocketAddr) -> Value {
+    let (status, body) = http_get(address, "/api/sessions").await;
+    assert_eq!(status, 200);
+    serde_json::from_str(&body).unwrap()
+}
+
+#[tokio::test]
+async fn sessions_say_whether_their_app_is_connected() {
+    let (address, _dir) = start_hub().await;
+    let mut ui = connect(address, "/live").await;
+    let mut app = connect(address, "/ingest").await;
+    hello(&mut app, SESSION).await;
+    assert_eq!(recv_json(&mut ui).await["t"], "session");
+    assert_eq!(sessions_json(address).await[0]["live"], true);
+
+    app.close(None).await.unwrap();
+    assert_eq!(
+        recv_json(&mut ui).await,
+        json!({"t": "sessions"}),
+        "the UI hears that the list changed"
+    );
+    assert_eq!(sessions_json(address).await[0]["live"], false);
+}
+
+#[tokio::test]
+async fn sessions_are_renamed_beside_their_jsonl_file() {
+    let (address, dir) = start_hub().await;
+    let mut ui = connect(address, "/live").await;
+    let mut app = connect(address, "/ingest").await;
+    hello(&mut app, SESSION).await;
+    recv_json(&mut ui).await;
+    assert_eq!(sessions_json(address).await[0]["name"], Value::Null);
+
+    let (status, body) = patch_name(address, SESSION, &json!({"name": "  checkout bug "})).await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(
+        serde_json::from_str::<Value>(&body).unwrap(),
+        json!({"id": SESSION, "name": "checkout bug"})
+    );
+    assert_eq!(recv_json(&mut ui).await, json!({"t": "sessions"}));
+    assert_eq!(sessions_json(address).await[0]["name"], "checkout bug");
+
+    let meta = dir.path().join(format!("sessions/{SESSION}.meta.json"));
+    let stored: Value = serde_json::from_str(&std::fs::read_to_string(&meta).unwrap()).unwrap();
+    assert_eq!(stored, json!({"name": "checkout bug"}));
+    let jsonl = lines(&dir);
+    assert_eq!(jsonl.len(), 1, "the JSONL file is not rewritten");
+    assert!(jsonl[0].get("name").is_none());
+
+    let (status, body) = patch_name(address, SESSION, &json!({"name": ""})).await;
+    assert_eq!((status, body.contains("null")), (200, true));
+    assert_eq!(sessions_json(address).await[0]["name"], Value::Null);
+    assert!(!meta.exists(), "clearing the name removes the meta file");
+}
+
+#[tokio::test]
+async fn bad_renames_are_refused() {
+    let (address, _dir) = start_hub().await;
+    let mut app = connect(address, "/ingest").await;
+    hello(&mut app, SESSION).await;
+
+    let long = "x".repeat(81);
+    assert_eq!(
+        patch_name(address, SESSION, &json!({"name": long})).await.0,
+        400
+    );
+    assert_eq!(
+        patch_name(address, SESSION, &json!({"name": "a\nb"}))
+            .await
+            .0,
+        400
+    );
+    let unknown = patch_name(address, "20261208-000000-none", &json!({"name": "x"})).await;
+    assert_eq!(unknown.0, 404);
+    assert_eq!(
+        patch_name(address, "..%2Fx", &json!({"name": "x"})).await.0,
+        404
+    );
+
+    let cross_origin = "Origin: https://evil.example\r\nContent-Type: application/json\r\n";
+    let body = json!({"name": "pwned"}).to_string();
+    let request = format!("{cross_origin}Content-Length: {}\r\n\r\n{body}", body.len());
+    let path = format!("/api/sessions/{SESSION}");
+    assert_eq!(send_request(address, "PATCH", &path, &request).await.0, 403);
+    assert_eq!(sessions_json(address).await[0]["name"], Value::Null);
+}
+
+#[tokio::test]
+async fn deleting_a_session_removes_its_name() {
+    let (address, dir) = start_hub().await;
+    let mut app = connect(address, "/ingest").await;
+    hello(&mut app, SESSION).await;
+    assert_eq!(
+        patch_name(address, SESSION, &json!({"name": "old run"}))
+            .await
+            .0,
+        200
+    );
+    app.close(None).await.unwrap();
+
+    let path = format!("/api/sessions/{SESSION}");
+    let deleted = async {
+        while http(address, "DELETE", &path).await.0 != 204 {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(5), deleted)
+        .await
+        .expect("deleted after disconnect");
+    let sessions = std::fs::read_dir(dir.path().join("sessions")).unwrap();
+    assert_eq!(sessions.count(), 0, "no meta file is left behind");
 }

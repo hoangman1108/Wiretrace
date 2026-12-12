@@ -105,6 +105,33 @@ fn sessions_lists_the_fixture() {
     assert_eq!(sessions[0]["id"], SESSION);
     assert_eq!(sessions[0]["events"], 6);
     assert_eq!(sessions[0]["device"], "iPhone16,1");
+    assert_eq!(sessions[0]["name"], Value::Null);
+}
+
+#[test]
+fn rename_names_a_session_for_sessions_and_mcp() {
+    let dir = fixture();
+    let renamed = wiretrace(&dir, &["rename", SESSION, "checkout bug"]);
+    assert!(renamed.status.success());
+    assert_eq!(
+        String::from_utf8_lossy(&renamed.stdout),
+        format!("{SESSION} is now \"checkout bug\"\n")
+    );
+    let table = wiretrace(&dir, &["sessions"]);
+    assert!(String::from_utf8_lossy(&table.stdout).contains("\"checkout bug\""));
+    let sessions = json_lines(&wiretrace(&dir, &["sessions", "--json"]));
+    assert_eq!(sessions[0]["name"], "checkout bug");
+    let (is_error, listed) = McpClient::start(&dir).call("list_sessions", &json!({}));
+    assert!(!is_error);
+    assert_eq!(listed[0]["name"], "checkout bug");
+
+    assert!(wiretrace(&dir, &["rename", SESSION]).status.success());
+    let sessions = json_lines(&wiretrace(&dir, &["sessions", "--json"]));
+    assert_eq!(sessions[0]["name"], Value::Null);
+
+    let missing = wiretrace(&dir, &["rename", "20261208-000000-none", "x"]);
+    assert!(!missing.status.success());
+    assert!(String::from_utf8_lossy(&missing.stderr).contains("not found"));
 }
 
 #[test]
