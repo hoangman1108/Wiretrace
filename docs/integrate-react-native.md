@@ -79,15 +79,16 @@ defaults to the project folder's name.
 
 ## What it captures
 
-| Traffic                                 | How it is captured                                     |
-| --------------------------------------- | ------------------------------------------------------ |
-| `fetch`, and axios with a fetch adapter | the SDK wraps `globalThis.fetch`                       |
-| `WebSocket`                             | the SDK replaces the global `WebSocket` with a wrapper |
-| `console.*`                             | the SDK wraps `console`                                |
-| Uncaught errors                         | the SDK chains React Native's global error handler     |
+| Traffic                            | How it is captured                                     |
+| ---------------------------------- | ------------------------------------------------------ |
+| `fetch`                            | the SDK wraps `globalThis.fetch`                       |
+| `XMLHttpRequest`, which axios uses | the SDK patches `XMLHttpRequest`'s prototype           |
+| `WebSocket`                        | the SDK replaces the global `WebSocket` with a wrapper |
+| `console.*`                        | the SDK wraps `console`                                |
+| Uncaught errors                    | the SDK chains React Native's global error handler     |
 
-- **XMLHttpRequest is not captured.** axios uses XHR by default in React Native; switch it to
-  `adapter: "fetch"` (axios 1.7 and later) to see its requests.
+- A `fetch` built on `XMLHttpRequest`, as in bare React Native, is reported once, by the fetch
+  wrapper.
 - The dev server's own traffic is skipped: Metro's hot reload and log sockets, which echo every
   console line, and LogBox's symbolication requests.
 
