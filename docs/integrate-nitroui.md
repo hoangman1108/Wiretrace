@@ -32,6 +32,23 @@ The app name defaults to the app folder's name.
 Restart the dev server (plugins load when it starts) and reload the app. Traffic shows up in
 Wiretrace.
 
+## Only on your machine
+
+Skip step 1 and list the plugin by its path in a Wiretrace checkout. Nothing gets installed in
+the app, and the SDK's `nitro-networking` and `nitro-ui-dev` imports resolve to the app's copies.
+
+```json
+["/path/to/Wiretrace/packages/client/src/nitro/plugin.ts", { "app": "my-app" }]
+```
+
+Then tell git to ignore the edit:
+
+```bash
+git update-index --skip-worktree app.json
+```
+
+Undo it with `git update-index --no-skip-worktree app.json` before pulling a change to that file.
+
 ## What the plugin does
 
 In development builds only:

@@ -15,10 +15,15 @@ export interface DevtoolsPluginOptions {
   hubPort?: number
 }
 
+/** The part of Rolldown's plugin context that `resolveId` uses. */
+export interface ResolveContext {
+  resolve(source: string, importer: string, options: { skipSelf: boolean }): Promise<unknown>
+}
+
 /** The Rolldown hooks this plugin uses. */
 export interface DevtoolsPlugin {
   name: string
-  resolveId(source: string, importer: string | undefined): string | null
+  resolveId(this: ResolveContext, source: string, importer: string | undefined): string | null | Promise<unknown>
   load(id: string): string | null
   transform(
     this: { getModuleInfo(id: string): { isEntry: boolean } | null },
@@ -33,6 +38,8 @@ const NITRO_DIR = import.meta.dir
 const SDK_DIR = join(NITRO_DIR, "..")
 const AUTO_START = join(NITRO_DIR, "auto.ts")
 const NETWORKING_SHIM = join(NITRO_DIR, "networking.ts")
+/** Packages the SDK imports from the app. */
+const APP_PACKAGES = new Set(["nitro-networking", "nitro-ui-dev"])
 
 /**
  * NitroUI bundler plugin. In development builds it starts the SDK before the app's entry runs and
@@ -47,12 +54,16 @@ const wiretracePlugin = (context: BundlerPluginContext, options?: DevtoolsPlugin
     hubUrl: process.env.WIRETRACE_HUB_URL ?? null,
     hubPort: options?.hubPort ?? 8099,
   }
+  const appImporter = join(context.root, "package.json")
   return {
     name: "wiretrace",
     resolveId(source, importer) {
       if (source === CONFIG_ID) return RESOLVED_CONFIG_ID
+      if (!APP_PACKAGES.has(source)) return null
       const fromSdk = importer?.startsWith(SDK_DIR) ?? false
-      return source === "nitro-networking" && !fromSdk ? NETWORKING_SHIM : null
+      if (!fromSdk) return source === "nitro-networking" ? NETWORKING_SHIM : null
+      // The SDK may sit outside the app, in a Wiretrace checkout: these packages are the app's.
+      return this.resolve(source, appImporter, { skipSelf: true })
     },
     load(id) {
       return id === RESOLVED_CONFIG_ID ? `export default ${JSON.stringify(config)}` : null
