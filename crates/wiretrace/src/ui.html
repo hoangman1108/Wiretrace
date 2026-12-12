@@ -17,6 +17,11 @@
         --ok: #15803d;
         --warn: #b45309;
         --bad: #dc2626;
+        --m-get: #0e7490;
+        --m-post: #7e22ce;
+        --m-put: #4d7c0f;
+        --m-patch: #4338ca;
+        --m-delete: #a21caf;
         --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
       }
       @media (prefers-color-scheme: dark) {
@@ -31,6 +36,11 @@
           --ok: #4ade80;
           --warn: #fbbf24;
           --bad: #f87171;
+          --m-get: #67e8f9;
+          --m-post: #c084fc;
+          --m-put: #bef264;
+          --m-patch: #818cf8;
+          --m-delete: #f0abfc;
         }
       }
       * { box-sizing: border-box; }
@@ -101,6 +111,12 @@
       .s3 { color: var(--accent); }
       .s4, .warn { color: var(--warn); }
       .s5, .err, .error { color: var(--bad); }
+      .method { font-weight: 600; }
+      .m-get { color: var(--m-get); }
+      .m-post { color: var(--m-post); }
+      .m-put { color: var(--m-put); }
+      .m-patch { color: var(--m-patch); }
+      .m-delete { color: var(--m-delete); }
       #detail { overflow: auto; padding: 12px 16px; min-width: 0; }
       #detail h2 { font-size: 13px; font-family: var(--mono); margin: 0 0 4px; word-break: break-all; }
       #detail h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 16px 0 6px; }
@@ -338,13 +354,21 @@
         if (!sorted) state.events.sort(byTime)
       }
 
+      // Methods get hues the status column does not use, so a DELETE never reads as an error.
+      const summaryCell = (e) => {
+        const text = summary(e)
+        if (e.type !== "http") return el("td", { class: "summary", title: text }, text)
+        const method = String(e.method)
+        return el("td", { class: "summary", title: text }, el("span", { class: `method m-${method.toLowerCase()}` }, method), ` ${e.url}`)
+      }
+
       const row = (e) =>
         el(
           "tr",
           { "data-id": e.id, "data-ts": e.ts, "data-seq": e.seq, class: state.selected === e.id ? "selected" : "", onclick: () => select(e.id) },
           el("td", { class: "num", title: relTime(e) }, clock(e)),
           el("td", {}, typeCell(e)),
-          el("td", { class: "summary", title: summary(e) }, summary(e)),
+          summaryCell(e),
           durationCell(e.durationMs)
         )
 
