@@ -65,6 +65,10 @@
       button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
       input { min-width: 0; }
       #session { max-width: 440px; }
+      #sessionName { width: 280px; }
+      #sessionId { font-family: var(--mono); font-size: 11px; user-select: all; }
+      .toggle { display: flex; align-items: center; gap: 4px; color: var(--muted); cursor: pointer; user-select: none; }
+      .toggle input { margin: 0; padding: 0; }
       #status { width: 150px; }
       #search { flex: 1; min-width: 160px; }
       .live { display: flex; align-items: center; gap: 6px; color: var(--muted); margin-left: auto; }
@@ -139,6 +143,10 @@
     <header>
       <h1>wiretrace</h1>
       <select id="session" aria-label="Session"></select>
+      <input id="sessionName" hidden maxlength="80" aria-label="Session name" />
+      <button id="rename" title="Name this session. The name is kept by the hub, so the CLI and MCP show it too">Rename</button>
+      <span id="sessionId" class="note" title="Session id"></span>
+      <label class="toggle" title="List only sessions whose app is connected now"><input type="checkbox" id="liveOnly" />Live only</label>
       <span id="count" class="note"></span>
       <div class="live"><span id="dot" class="dot"></span><span id="liveText">offline</span></div>
       <button id="pause" aria-pressed="false" title="Stop adding new events to the list">Pause</button>
@@ -177,6 +185,7 @@
       const MAX_ROWS = 3000
 
       const MUTES_KEY = "wiretrace.mutes"
+      const LIVE_ONLY_KEY = "wiretrace.liveOnly"
       const state = {
         session: "",
         sessions: [],
@@ -189,6 +198,7 @@
         socket: "",
         tab: "response",
         mutes: new Set(JSON.parse(localStorage.getItem(MUTES_KEY) || "[]")),
+        liveOnly: localStorage.getItem(LIVE_ONLY_KEY) === "true",
       }
 
       const el = (tag, attrs = {}, ...children) => {
@@ -542,19 +552,72 @@
         $("detail").replaceChildren(...(e ? detailFor(e) : [el("div", { class: "empty" }, "Select an event.")]))
       }
 
-      const loadSessions = async (keep) => {
-        const sessions = await (await fetch(withToken("/api/sessions"))).json()
-        state.sessions = sessions
+      // "mobile · ios · 09:11", with the date when not today and seconds when two would read the same.
+      const startedLabel = (s, seconds) => {
+        const d = new Date(s.startedAt ?? s.updatedAt)
+        const time = `${pad(d.getHours())}:${pad(d.getMinutes())}${seconds ? `:${pad(d.getSeconds())}` : ""}`
+        const day = d.toDateString() === new Date().toDateString() ? "" : `${d.toLocaleDateString(undefined, { month: "short", day: "numeric" })} `
+        return [s.app, s.platform, day + time].filter(Boolean).join(" · ")
+      }
+      const sessionLabels = (sessions) => {
+        const short = new Map(sessions.map((s) => [s.id, startedLabel(s, false)]))
+        const seen = new Map()
+        for (const label of short.values()) seen.set(label, (seen.get(label) ?? 0) + 1)
+        return new Map(sessions.map((s) => [s.id, s.name || (seen.get(short.get(s.id)) > 1 ? startedLabel(s, true) : short.get(s.id))]))
+      }
+
+      // Live only keeps the session being shown, so the picker never hides what is on screen.
+      const renderSessionPicker = (current) => {
+        const labels = sessionLabels(state.sessions)
+        const shown = state.liveOnly ? state.sessions.filter((s) => s.live || s.id === current) : state.sessions
         const select = $("session")
         select.replaceChildren(
-          ...sessions.map((s) =>
-            el("option", { value: s.id }, `${s.id} · ${[s.app, s.platform, s.device, s.version].filter(Boolean).join(" ")} · ${s.events}`)
-          )
+          ...shown.map((s) => el("option", { value: s.id, title: s.id }, `${s.live ? "● " : ""}${labels.get(s.id)} · ${s.events} ${s.events === 1 ? "event" : "events"}`))
         )
-        if (!sessions.length) select.append(el("option", { value: "" }, "no sessions yet"))
-        const wanted = keep && sessions.some((s) => s.id === keep) ? keep : sessions[0]?.id ?? ""
-        select.value = wanted
+        if (!shown.length) select.append(el("option", { value: "" }, state.sessions.length ? "no live sessions" : "no sessions yet"))
+        select.value = current
+        $("sessionId").textContent = current
+        $("rename").disabled = !current
+      }
+
+      const loadSessions = async (keep) => {
+        state.sessions = await (await fetch(withToken("/api/sessions"))).json()
+        const fallback = (state.liveOnly && state.sessions.find((s) => s.live)) || state.sessions[0]
+        const wanted = keep && state.sessions.some((s) => s.id === keep) ? keep : fallback?.id ?? ""
+        renderSessionPicker(wanted)
         if (wanted !== state.session) await openSession(wanted)
+      }
+
+      const startRename = () => {
+        const s = state.sessions.find((x) => x.id === state.session)
+        if (!s) return
+        const input = $("sessionName")
+        input.value = s.name ?? ""
+        input.placeholder = startedLabel(s, false)
+        $("session").hidden = $("rename").hidden = true
+        input.hidden = false
+        input.focus()
+        input.select()
+      }
+
+      const finishRename = async (save) => {
+        const input = $("sessionName")
+        if (input.hidden) return
+        input.hidden = true
+        $("session").hidden = $("rename").hidden = false
+        if (!save) return
+        const response = await fetch(withToken(`/api/sessions/${encodeURIComponent(state.session)}`), {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: input.value }),
+        })
+        if (!response.ok) {
+          const button = $("rename")
+          button.textContent = "Rename failed"
+          button.title = await response.text()
+          setTimeout(() => (button.textContent = "Rename"), 3000)
+        }
+        await loadSessions(state.session)
       }
 
       // A reload of the app being watched starts a new session: follow it. Another app's
@@ -583,6 +646,7 @@
       const openSession = async (id) => {
         state.session = id
         state.selected = null
+        $("sessionId").textContent = id
         state.events = id ? await (await fetch(withToken(`/api/sessions/${encodeURIComponent(id)}/events`))).json() : []
         history.replaceState(null, "", withToken(id ? `/?session=${encodeURIComponent(id)}` : "/"))
         $("detail").replaceChildren(el("div", { class: "empty" }, "Select an event."))
@@ -612,6 +676,8 @@
           } else if (data.t === "events") {
             const mine = data.events.filter((e) => e.sessionId === state.session)
             if (mine.length) append(mine)
+          } else if (data.t === "sessions") {
+            await loadSessions(state.session)
           } else if (data.t === "lagged") {
             await openSession(state.session)
           }
@@ -619,6 +685,18 @@
       }
 
       $("session").addEventListener("change", (event) => openSession(event.target.value))
+      $("rename").addEventListener("click", startRename)
+      $("sessionName").addEventListener("keydown", (event) => {
+        if (event.key === "Enter") finishRename(true)
+        else if (event.key === "Escape") finishRename(false)
+      })
+      $("sessionName").addEventListener("blur", () => finishRename(true))
+      $("liveOnly").checked = state.liveOnly
+      $("liveOnly").addEventListener("change", (event) => {
+        state.liveOnly = event.target.checked
+        localStorage.setItem(LIVE_ONLY_KEY, String(state.liveOnly))
+        renderSessionPicker(state.session)
+      })
       $("types").addEventListener("click", (event) => {
         const button = event.target.closest("button")
         if (!button) return
