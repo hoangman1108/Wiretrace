@@ -1,9 +1,30 @@
-# Wiretrace
+<p align="center">
+  <img src="docs/images/icon.png" height="72" alt="">
+</p>
 
-A local network inspector for mobile apps, readable by people and by agents. A dev-only SDK in
-the app streams HTTP exchanges, WebSocket frames, console logs and errors to a hub on your Mac.
-The hub stores each app run as one JSONL file and shows it live in a desktop app; a CLI and an
-MCP server query the same files, so a coding agent can read your app's traffic too.
+<h1 align="center">Wiretrace</h1>
+
+<p align="center">
+  <b>See every request your mobile app makes. So can your coding agent.</b><br>
+  HTTP, WebSocket frames, logs and errors, streamed from the app to your Mac and kept as plain files.
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/macOS-app-000?logo=apple&logoColor=white" alt="macOS app">
+  <img src="https://img.shields.io/badge/Rust-2024-DEA584?logo=rust&logoColor=white" alt="Rust 2024">
+  <img src="https://img.shields.io/badge/React_Native-Expo_%7C_bare-61DAFB?logo=react&logoColor=white" alt="React Native, Expo or bare">
+  <img src="https://img.shields.io/badge/MCP-server-D97757" alt="MCP server">
+  <img src="https://img.shields.io/badge/license-MIT-3DA639" alt="MIT license">
+</p>
+
+<p align="center">
+  <img src="docs/images/ui-http.png" width="960" alt="The Wiretrace window: a live session of coffee-app on iOS. The left side lists HTTP requests, WebSocket frames, logs and an error in time order. A POST to /v1/orders that returned 422 is selected, and the right side shows its JSON response body.">
+</p>
+
+Wiretrace is a local network inspector for mobile apps. A dev-only SDK in the app streams what
+the app does to a hub on your Mac. The hub shows it live in a desktop app and writes each app
+run to one JSONL file. A CLI and an MCP server read the same files, so when you ask a coding
+agent why checkout fails, it can look at the 422 itself.
 
 ```
 app (SDK) --ws--> hub --> .wiretrace/sessions/<session-id>.jsonl
@@ -14,21 +35,79 @@ app (SDK) --ws--> hub --> .wiretrace/sessions/<session-id>.jsonl
 The SDK runs on NitroUI and React Native (Expo or bare, through Metro). It is written against the
 standard `fetch`, `WebSocket` and `console`, so web apps are the next target.
 
-## Layout
+## Everything in one timeline
 
-| Path                             | What                                                         |
-| -------------------------------- | ------------------------------------------------------------ |
-| `crates/schema`                  | The event schema (Rust + serde), source of truth             |
-| `crates/wiretrace`               | The `wiretrace` binary: hub, web UI, CLI and MCP server      |
-| `crates/app`                     | `Wiretrace.app`, the macOS app (Tauri) that runs the hub     |
-| `packages/client`                | `@wiretrace/client`, the TypeScript SDK that runs in the app |
-| `docs/schema.md`                 | Event format, redaction rules and wire protocol              |
-| `docs/integrate-nitroui.md`      | Adding the SDK to a NitroUI app                              |
-| `docs/integrate-react-native.md` | Adding the SDK to a React Native app, Expo or bare           |
+Requests, socket frames, `console` output and uncaught errors share one list, in the order they
+happened on the device. The warning the app logged sits right under the request that caused it.
 
-## Setup
+- Click a row for the response, request, headers and the raw event. <kbd>j</kbd> and
+  <kbd>k</kbd> move through the list.
+- The bar in the `ms` column is on a log scale: it turns yellow at 1 s and red at 3 s.
+- **Copy as cURL** replays a request from a terminal. **Copy CLI** gives the `wiretrace show`
+  command for that event, to paste to an agent.
+- Reload the app and the window follows the new session. Name a session with **Rename**; the
+  CLI and the MCP server show the same name.
 
-Needs Rust (stable) and Bun. Building the macOS app also needs the Tauri CLI:
+## Find the one that failed
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/ui-status-filter.png" alt="The status filter set to >=400, error: only the 422 and a timed-out request are left. The Headers tab shows the authorization header as [redacted].">
+      <p><b>Filter</b> by type, by status (<code>>=400</code>, <code>4xx</code>,
+      <code>error</code>, comma for OR) or by any text in the URL, message or body. The CLI
+      takes the same status grammar.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/ui-websocket.png" alt="The WS filter with one stream muted: a chip reads channel=queue type=update, 6 hidden. A frame on the orders channel is selected, with its JSON and the whole socket's timeline under it.">
+      <p><b>WebSocket</b> frames come with the timeline of their socket. A stream that floods
+      the list can be muted as a whole with <b>Mute frames like this</b>; the chip counts what
+      it hides and brings it back with a click.</p>
+    </td>
+  </tr>
+</table>
+
+## Your agent reads it too
+
+Sessions are plain JSONL on disk, and every event has an id. The CLI prints them the way an
+agent wants to read them:
+
+```console
+$ wiretrace sessions
+20261218-221631-k3f9  coffee-app     ios      iPhone 17 Pro  3.12.0   29 events
+
+$ wiretrace tail --type http --status '>=400,error'
+20261218-221631-k3f9.17  +6.189s  http        POST 422 319ms https://api.example.com/v1/orders
+20261218-221631-k3f9.23  +11.845s  http        GET ERR TimeoutError 5001ms https://api.example.com/v1/orders/ord_5531/receipt
+
+$ wiretrace tail --type ws.frame --text orders
+20261218-221631-k3f9.8  +0.694s  ws.frame    -> {"op":"subscribe","channel":"orders","user":"usr_204"}
+20261218-221631-k3f9.21  +9.745s  ws.frame    <- {"channel":"orders","type":"created","order":"ord_5531","status":"accepted"}
+20261218-221631-k3f9.24  +17.045s  ws.frame    <- {"channel":"orders","type":"status","order":"ord_5531","status":"preparing"}
+20261218-221631-k3f9.28  +21.545s  ws.frame    <- {"channel":"orders","type":"status","order":"ord_5531","status":"ready"}
+```
+
+`wiretrace show <session-id>.<seq>` prints one event in full. The MCP server gives an agent the
+same reach with three tools: `list_sessions`, `query_events` (the filters of `tail`) and
+`get_event`. For Claude Code, run this from the repo root:
+
+```bash
+claude mcp add wiretrace -- ~/.cargo/bin/wiretrace --dir "$PWD/.wiretrace" mcp
+```
+
+## Secrets stay on the device
+
+Redaction happens in the SDK, before anything leaves the app. `authorization`, cookies, tokens,
+passwords and the like are stored as `"[redacted]"`, in headers, URLs, JSON bodies, socket
+frames and log arguments. Raw secrets never reach the hub or the JSONL files, so a session is
+safe to hand to an agent. [docs/schema.md](docs/schema.md#redaction) has the exact rules and the
+options to add or keep keys.
+
+The SDK is only added to development builds. Production bundles do not contain it.
+
+## Quick start
+
+Needs Rust (stable) and [Bun](https://bun.sh). Building the macOS app also needs the Tauri CLI:
 
 ```bash
 cargo install tauri-cli --version 2.13.0 --locked
@@ -39,47 +118,29 @@ bun install
 ```
 
 ```bash
-prek install
-```
-
-## macOS app
-
-```bash
 bun run app:build
 ```
 
 This builds `target/release/bundle/macos/Wiretrace.app`; drag it to Applications. Opening it
-starts the hub and shows the UI in its own window. Closing the window keeps the hub running
-behind the menu bar icon; Quit from that icon stops it. If a hub already runs on the port (for
-example `bun run hub`), the app shows that one instead of starting another. The app is not
-signed, so the first launch needs right click > Open. For a quick run without bundling, use
-`bun run app`.
+starts the hub and shows the UI in its own window. The app is not signed, so the first launch
+needs right click > Open. For a quick run without bundling, use `bun run app`.
 
-## Run the hub from a terminal
+Then add the SDK to your app. App code is not touched; the change is a few lines of bundler config:
 
-```bash
-bun run hub
-```
+| App | Guide |
+| --- | --- |
+| React Native, Expo or bare | [docs/integrate-react-native.md](docs/integrate-react-native.md) |
+| NitroUI | [docs/integrate-nitroui.md](docs/integrate-nitroui.md) |
 
-It listens on `0.0.0.0:8099` (`--port` or `WIRETRACE_PORT` to change), advertises
-`_wiretrace._tcp` over Bonjour, and prints:
+Reload the app and its session shows up in the window.
 
-- the UI: `http://localhost:8099`
-- the LAN ingest URL for devices: `ws://<mac-ip>:8099/ingest`
-- a UI link with a token, for opening the UI from another machine
-
-Sessions go to `.wiretrace/sessions/` in this repo (`--dir` or `WIRETRACE_DIR` to change).
-
-To add the SDK to an app, see [docs/integrate-nitroui.md](docs/integrate-nitroui.md) or
-[docs/integrate-react-native.md](docs/integrate-react-native.md).
-
-## CLI
-
-Install the binary once so `wiretrace` is on your PATH:
+To use the CLI and the MCP server, put `wiretrace` on your PATH:
 
 ```bash
 cargo install --path crates/wiretrace
 ```
+
+## CLI
 
 ```bash
 wiretrace sessions
@@ -101,32 +162,78 @@ wiretrace tail --type ws --socket <socket-id> --follow
 wiretrace show <session-id>.<seq>
 ```
 
-`tail` reads the latest session unless you pass `-s <session-id>`. Filters: `--type`
-(`http`, `ws`, `ws.frame`, `log`, `error`, ...), `--status` (`500`, `4xx`, `>=400`, `error`,
-comma for OR), `--url`, `--method`, `--level`, `--socket`, `--text`. Add `--json` for one raw
-event per line. Without installing, use `bun run wiretrace -- <args>`.
+`tail` reads the latest session unless you pass `-s <session-id>`.
 
-## MCP server
+| Filter | Values |
+| --- | --- |
+| `--type` | `http`, `ws`, `ws.frame`, `log`, `error`, ... |
+| `--status` | `500`, `4xx`, `>=400`, `error`, comma for OR |
+| `--url`, `--method`, `--level`, `--socket`, `--text` | Text to match |
+| `--json` | One raw event per line |
 
-Tools: `list_sessions`, `query_events` (same filters as `tail`), `get_event`. For Claude Code,
-run this from the repo root:
+Without installing, use `bun run wiretrace -- <args>`.
+
+<details>
+<summary><b>Run the hub without the app</b></summary>
 
 ```bash
-claude mcp add wiretrace -- ~/.cargo/bin/wiretrace --dir "$PWD/.wiretrace" mcp
+bun run hub
 ```
 
-## Security model
+It listens on `0.0.0.0:8099` (`--port` or `WIRETRACE_PORT` to change), advertises
+`_wiretrace._tcp` over Bonjour, and prints:
+
+- the UI: `http://localhost:8099`
+- the LAN ingest URL for devices: `ws://<mac-ip>:8099/ingest`
+- a UI link with a token, for opening the UI from another machine
+
+Sessions go to `.wiretrace/sessions/` in this repo (`--dir` or `WIRETRACE_DIR` to change).
+
+</details>
+
+<details>
+<summary><b>Menu bar and a hub that is already running</b></summary>
+
+Closing the window keeps the hub running behind the menu bar icon; Quit from that icon stops
+it. If a hub already runs on the port (for example `bun run hub`), the app shows that one
+instead of starting another.
+
+</details>
+
+<details>
+<summary><b>Security model</b></summary>
 
 - Redaction happens in the SDK, before anything leaves the device. Raw secrets never reach the
   hub or the JSONL files.
 - `/ingest` accepts any peer, so devices on the LAN can send.
-- Reads, session renames and deletes (UI, `/live`, `/api/*`) are allowed from loopback with a `localhost`
-  Host header, or with the per-run token the hub prints. Cross-origin browser requests are
-  refused, which also blocks DNS rebinding. `DELETE /api/sessions/<id>` refuses a session whose
-  app is still connected.
+- Reads, session renames and deletes (UI, `/live`, `/api/*`) are allowed from loopback with a
+  `localhost` Host header, or with the per-run token the hub prints. Cross-origin browser
+  requests are refused, which also blocks DNS rebinding. `DELETE /api/sessions/<id>` refuses a
+  session whose app is still connected.
 - The SDK is only added to development builds; production bundles do not contain it.
 
-## Develop
+</details>
+
+<details>
+<summary><b>Repository layout</b></summary>
+
+| Path                             | What                                                         |
+| -------------------------------- | ------------------------------------------------------------ |
+| `crates/schema`                  | The event schema (Rust + serde), source of truth             |
+| `crates/wiretrace`               | The `wiretrace` binary: hub, web UI, CLI and MCP server      |
+| `crates/app`                     | `Wiretrace.app`, the macOS app (Tauri) that runs the hub     |
+| `packages/client`                | `@wiretrace/client`, the TypeScript SDK that runs in the app |
+| `docs/schema.md`                 | Event format, redaction rules and wire protocol              |
+| `docs/integrate-nitroui.md`      | Adding the SDK to a NitroUI app                              |
+| `docs/integrate-react-native.md` | Adding the SDK to a React Native app, Expo or bare           |
+
+</details>
+
+## Development
+
+```bash
+prek install
+```
 
 ```bash
 bun run test
@@ -146,3 +253,9 @@ changing the schema, regenerate them:
 ```bash
 UPDATE_TS_BINDINGS=1 cargo test -p wiretrace-schema --test ts_sync
 ```
+
+The screenshots in `docs/images` show a made-up session; none of it is real traffic.
+
+## License
+
+[MIT](LICENSE)
