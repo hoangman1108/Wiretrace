@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/icon.png" height="72" alt="">
+  <img src="docs/images/logo.svg" height="72" alt="">
 </p>
 
 <h1 align="center">Wiretrace</h1>
@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/ui-http.png" width="960" alt="The Wiretrace window: a live session of coffee-app on iOS. The left side lists HTTP requests, WebSocket frames, logs and an error in time order. A POST to /v1/orders that returned 422 is selected, and the right side shows its JSON response body.">
+  <img src="docs/images/live.gif" width="960" alt="The Wiretrace window while coffee-app runs on iOS: HTTP requests, WebSocket frames, logs and an error arrive one by one in the list on the left. A POST to /v1/orders that returned 422 gets selected, and the right side shows its JSON response body.">
 </p>
 
 Wiretrace is a local network inspector for mobile apps. A dev-only SDK in the app streams what
@@ -26,11 +26,9 @@ the app does to a hub on your Mac. The hub shows it live in a desktop app and wr
 run to one JSONL file. A CLI and an MCP server read the same files, so when you ask a coding
 agent why checkout fails, it can look at the 422 itself.
 
-```
-app (SDK) --ws--> hub --> .wiretrace/sessions/<session-id>.jsonl
-                   |          ^            ^
-              Wiretrace.app  CLI       MCP server
-```
+<p align="center">
+  <img src="docs/images/flow.svg" width="960" alt="The SDK in the app sends events over a WebSocket to the hub on your Mac. The hub appends them to one JSONL file per session and shows them live in Wiretrace.app. The CLI and the MCP server read the same files.">
+</p>
 
 The SDK runs on NitroUI and React Native (Expo or bare, through Metro). It is written against the
 standard `fetch`, `WebSocket` and `console`, so web apps are the next target.
@@ -254,7 +252,8 @@ changing the schema, regenerate them:
 UPDATE_TS_BINDINGS=1 cargo test -p wiretrace-schema --test ts_sync
 ```
 
-The screenshots in `docs/images` show a made-up session; none of it is real traffic.
+The screenshots and the recording in `docs/images` show a made-up session; none of it is real
+traffic.
 
 ## License
 

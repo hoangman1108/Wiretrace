@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Wiretrace">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#191d28"/>
+      <stop offset="1" stop-color="#202231"/>
+    </linearGradient>
+    <filter id="glow" x="-20%" y="-40%" width="140%" height="180%">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <path id="pulse" pathLength="100" d="M62 134.5H98L114 95L141 170L157 134.5H196"/>
+  </defs>
+  <style>
+    .line { fill: none; stroke: #4ade80; stroke-width: 13; stroke-linecap: round; stroke-linejoin: round; }
+    .rest { opacity: 0.22; }
+    .run { stroke-dasharray: 100 100; animation: run 2.8s cubic-bezier(0.45, 0, 0.3, 1) infinite; }
+    @keyframes run {
+      0% { stroke-dashoffset: 100; }
+      40%, 70% { stroke-dashoffset: 0; }
+      100% { stroke-dashoffset: -100; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .run { animation: none; }
+    }
+  </style>
+  <rect x="25" y="25" width="206" height="206" rx="46" fill="url(#tile)"/>
+  <use href="#pulse" class="line rest"/>
+  <use href="#pulse" class="line run" filter="url(#glow)"/>
+</svg>
