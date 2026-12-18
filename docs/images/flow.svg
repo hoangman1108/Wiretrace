@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 340" width="960" height="340" role="img" aria-label="The SDK in the app sends events over a WebSocket to the hub on your Mac. The hub appends them to one JSONL file per session and shows them live in Wiretrace.app. The CLI and the MCP server read the same files.">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #e6edf3; }
+    .mono { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; }
+    .title { font-size: 17px; font-weight: 600; }
+    .sub { font-size: 13px; fill: #8b949e; }
+    .tag { font-size: 12px; fill: #8b949e; }
+    .box { fill: #1a1e29; stroke: #30363d; stroke-width: 1.5; }
+    .hub { stroke: #4ade80; }
+    .wire { fill: none; stroke: #30363d; stroke-width: 2; stroke-dasharray: 2 7; stroke-linecap: round; animation: flow 1.2s linear infinite; }
+    @keyframes flow { to { stroke-dashoffset: -18; } }
+    @media (prefers-reduced-motion: reduce) {
+      .wire { animation: none; }
+      .packets { display: none; }
+    }
+  </style>
+
+  <rect width="960" height="340" rx="14" fill="#0f1218"/>
+
+  <path id="ingest" class="wire" d="M214 130H640"/>
+  <path id="live" class="wire" d="M420 180V250"/>
+  <path id="cli" class="wire" d="M700 180V250"/>
+  <path id="mcp" class="wire" d="M850 180V250"/>
+
+  <g class="packets">
+    <circle r="5" fill="#79c0ff"><animateMotion dur="2.4s" begin="0s" repeatCount="indefinite"><mpath href="#ingest"/></animateMotion></circle>
+    <circle r="5" fill="#4ade80"><animateMotion dur="2.4s" begin="0.6s" repeatCount="indefinite"><mpath href="#ingest"/></animateMotion></circle>
+    <circle r="5" fill="#e3b341"><animateMotion dur="2.4s" begin="1.2s" repeatCount="indefinite"><mpath href="#ingest"/></animateMotion></circle>
+    <circle r="5" fill="#ff7b72"><animateMotion dur="2.4s" begin="1.8s" repeatCount="indefinite"><mpath href="#ingest"/></animateMotion></circle>
+    <circle r="4" fill="#4ade80"><animateMotion dur="1.2s" begin="0.3s" repeatCount="indefinite"><mpath href="#live"/></animateMotion></circle>
+    <circle r="4" fill="#79c0ff"><animateMotion dur="1.2s" begin="0.9s" repeatCount="indefinite"><mpath href="#live"/></animateMotion></circle>
+    <circle r="4" fill="#e3b341"><animateMotion dur="1.8s" begin="0.5s" repeatCount="indefinite"><mpath href="#cli"/></animateMotion></circle>
+    <circle r="4" fill="#ff7b72"><animateMotion dur="1.8s" begin="1.1s" repeatCount="indefinite"><mpath href="#mcp"/></animateMotion></circle>
+  </g>
+
+  <text class="tag mono" x="283" y="118" text-anchor="middle">ws</text>
+  <text class="tag mono" x="575" y="118" text-anchor="middle">append</text>
+  <text class="tag mono" x="432" y="220">live</text>
+  <text class="tag mono" x="712" y="220">read</text>
+  <text class="tag mono" x="862" y="220">read</text>
+
+  <rect class="box" x="24" y="80" width="212" height="100" rx="12"/>
+  <text class="title" x="130" y="118" text-anchor="middle">Your app</text>
+  <text class="sub" x="130" y="141" text-anchor="middle">SDK, dev builds only</text>
+  <text class="tag mono" x="130" y="162" text-anchor="middle">fetch · WebSocket · console</text>
+
+  <rect class="box hub" x="330" y="80" width="180" height="100" rx="12"/>
+  <text class="title" x="420" y="124" text-anchor="middle">Hub</text>
+  <text class="sub" x="420" y="147" text-anchor="middle">on your Mac</text>
+
+  <rect class="box" x="630" y="80" width="290" height="100" rx="12"/>
+  <text class="title" x="775" y="118" text-anchor="middle">One file per app run</text>
+  <text class="tag mono" x="775" y="141" text-anchor="middle">.wiretrace/sessions/</text>
+  <text class="tag mono" x="775" y="160" text-anchor="middle">&lt;session-id&gt;.jsonl</text>
+
+  <rect class="box" x="330" y="250" width="180" height="56" rx="12"/>
+  <text class="title" x="420" y="275" text-anchor="middle">Wiretrace.app</text>
+  <text class="sub" x="420" y="294" text-anchor="middle">the live window</text>
+
+  <rect class="box" x="630" y="250" width="140" height="56" rx="12"/>
+  <text class="title" x="700" y="275" text-anchor="middle">CLI</text>
+  <text class="sub" x="700" y="294" text-anchor="middle">for you</text>
+
+  <rect class="box" x="780" y="250" width="140" height="56" rx="12"/>
+  <text class="title" x="850" y="275" text-anchor="middle">MCP server</text>
+  <text class="sub" x="850" y="294" text-anchor="middle">for your agent</text>
+</svg>
