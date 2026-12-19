@@ -93,6 +93,29 @@ same reach with three tools: `list_sessions`, `query_events` (the filters of `ta
 claude mcp add wiretrace -- ~/.cargo/bin/wiretrace --dir "$PWD/.wiretrace" mcp
 ```
 
+An agent with a shell does not need the MCP server. It can run the CLI, and with `--json` it
+can cut each event down to the fields it needs before reading them:
+
+```bash
+wiretrace tail --type http --status '>=400,error' --json | jq -c '{id, method, url, status: .response.status}'
+```
+
+An agent will not look for a CLI it has not heard of, so tell it once in your project's
+`CLAUDE.md` or `AGENTS.md`:
+
+```markdown
+## Debugging with wiretrace
+
+Wiretrace records the app's HTTP calls, WebSocket frames, logs and errors. Read them with
+the `wiretrace` CLI, from any directory:
+
+- `wiretrace sessions` lists sessions, most recent first.
+- `wiretrace tail` prints the latest session; `-s <session-id>` picks another.
+  Filters: `--type`, `--status`, `--url`, `--method`, `--level`, `--socket`, `--text`.
+- `wiretrace show <session-id>.<seq>` prints one event in full.
+- Add `--json` to `sessions` or `tail` and pipe through `jq` to keep only the fields you need.
+```
+
 ## Secrets stay on the device
 
 Redaction happens in the SDK, before anything leaves the app. `authorization`, cookies, tokens,
