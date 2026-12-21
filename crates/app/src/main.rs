@@ -11,7 +11,9 @@ use anyhow::{Context, Result, bail};
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
-use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent, Wry};
+use tauri::{
+    AppHandle, Manager, RunEvent, TitleBarStyle, WebviewUrl, WebviewWindowBuilder, WindowEvent, Wry,
+};
 use tracing_subscriber::EnvFilter;
 use wiretrace::hub::{self, DEFAULT_PORT, HubOptions};
 use wiretrace::store::DataDir;
@@ -104,6 +106,8 @@ fn open_window(app: &AppHandle, port: u16) -> Result<()> {
         .context("hub URL")?;
     WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::External(url))
         .title("Wiretrace")
+        .title_bar_style(TitleBarStyle::Overlay)
+        .hidden_title(true)
         .inner_size(1280.0, 820.0)
         .min_inner_size(720.0, 480.0)
         .build()

@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/live.gif" width="960" alt="The Wiretrace window while coffee-app runs on iOS: HTTP requests, WebSocket frames, logs and an error arrive one by one in the list on the left. A POST to /v1/orders that returned 422 gets selected, and the right side shows its JSON response body.">
+  <img src="docs/images/live.gif" width="960" alt="The Wiretrace window while coffee-app runs on iOS: HTTP requests, WebSocket frames, logs and an error arrive one by one in the list, next to a sidebar with one pixel cat per session. A POST to /v1/orders that returned 422 gets selected, and the right side shows its JSON response body.">
 </p>
 
 Wiretrace is a local network inspector for mobile apps. A dev-only SDK in the app streams what
@@ -43,8 +43,12 @@ happened on the device. The warning the app logged sits right under the request 
 - The bar in the `ms` column is on a log scale: it turns yellow at 1 s and red at 3 s.
 - **Copy as cURL** replays a request from a terminal. **Copy CLI** gives the `wiretrace show`
   command for that event, to paste to an agent.
-- Reload the app and the window follows the new session. Name a session with **Rename**; the
-  CLI and the MCP server show the same name.
+- Reload the app and the window follows the new session. Name a session with the pencil button;
+  the CLI and the MCP server show the same name.
+- The sidebar lists the sessions, each with a cat: it runs while events come in, lies awake when
+  the app is connected but quiet, startles at an error and sleeps once the app is gone. Collapse
+  the sidebar to keep only the cats.
+- **Settings** has light, dark and gradient themes, and the UI in English or Vietnamese.
 
 ## Find the one that failed
 
@@ -135,8 +139,8 @@ System Settings > Privacy & Security and click Open Anyway. Opening it starts th
 the UI in its own window.
 
 Wiretrace looks for a new version when it starts and every hour after that. When there is one, a
-notice shows up and the Updates button turns into "Update to <version>"; click either to install
-it and restart. Check for Updates… in the app menu and the menu bar icon does the same. Version 0.1.0 cannot
+notice and an "Update to <version>" button show up; click either to install it and restart.
+Settings, the app menu and the menu bar icon can check right away. Version 0.1.0 cannot
 update itself; download the DMG once more to move off it.
 
 To build it yourself you need Rust (stable) and [Bun](https://bun.sh), plus the Tauri CLI:
