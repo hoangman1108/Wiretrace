@@ -24,7 +24,7 @@ use crate::store::{self, DataDir, SessionSummary, SessionWriter};
 pub const DEFAULT_PORT: u16 = 8099;
 pub const BONJOUR_TYPE: &str = "_wiretrace._tcp.local.";
 const UI_HTML: &str = include_str!("ui.html");
-/// Sixteen 54x30 frames side by side: asleep (2), blinking, awake with the tail up, halfway and
+/// Sixteen 40x30 frames side by side: asleep (2), blinking, awake with the tail up, halfway and
 /// down, running (6), lost (2) and startled (2).
 const CAT_PNG: &[u8] = include_bytes!("cat.png");
 const LOGO_SVG: &str = include_str!("../../../docs/images/logo.svg");
