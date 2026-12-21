@@ -156,9 +156,26 @@
       .tabs button[aria-selected="true"] { border-bottom-color: var(--accent); color: var(--text); }
       #deleteOld[data-armed] { border-color: var(--bad); color: var(--bad); }
       .note { color: var(--muted); }
+      #splash {
+        position: fixed;
+        inset: 0;
+        z-index: 1;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 20px;
+        background: var(--bg);
+        color: var(--muted);
+        font: 13px var(--mono);
+        transition: opacity 250ms;
+      }
+      #splash[hidden] { display: none; }
+      #splash[data-leaving] { opacity: 0; pointer-events: none; }
+      #cat { width: 324px; height: 180px; background-size: 600% 100%; image-rendering: pixelated; }
     </style>
   </head>
   <body>
+    <div id="splash" aria-hidden="true" hidden><div id="cat"></div>wiretrace</div>
     <header>
       <h1>wiretrace</h1>
       <select id="session" aria-label="Session"></select>
@@ -837,7 +854,47 @@
         }
       })
 
-      loadSessions(new URLSearchParams(location.search).get("session")).then(connectLive)
+      // Frames of cat.png with how long each shows, in ms.
+      const WAKE_UP = [[0, 350], [1, 400], [0, 250], [2, 120], [3, 220], [2, 90], [3, 120]]
+      const WAG = [[4, 110], [5, 110], [4, 110], [3, 110]]
+
+      // The cat wakes up once per window, and wags its tail until the sessions are loaded.
+      // A click or a key skips it.
+      const playSplash = async (loading) => {
+        if (sessionStorage.getItem("splashed") || matchMedia("(prefers-reduced-motion: reduce)").matches) return
+        sessionStorage.setItem("splashed", "1")
+        const splash = $("splash")
+        const cat = $("cat")
+        let loaded = false
+        let skipped = false
+        const settle = () => { loaded = true }
+        loading.then(settle, settle)
+        const skip = () => {
+          skipped = true
+          splash.hidden = true
+        }
+        splash.addEventListener("click", skip)
+        document.addEventListener("keydown", skip, { once: true })
+        cat.style.backgroundImage = `url("${withToken("/cat.png")}")`
+        splash.hidden = false
+        const play = async (frames) => {
+          for (const [frame, ms] of frames) {
+            if (skipped) return
+            cat.style.backgroundPositionX = `${frame * 20}%`
+            await new Promise((resolve) => setTimeout(resolve, ms))
+          }
+        }
+        await play(WAKE_UP)
+        do await play(WAG)
+        while (!loaded && !skipped)
+        document.removeEventListener("keydown", skip)
+        splash.dataset.leaving = ""
+        setTimeout(() => { splash.hidden = true }, 250)
+      }
+
+      const loading = loadSessions(new URLSearchParams(location.search).get("session"))
+      loading.then(connectLive)
+      playSplash(loading)
     </script>
   </body>
 </html>
