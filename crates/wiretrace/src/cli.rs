@@ -20,7 +20,7 @@ use crate::store::{self, DataDir, SessionSummary};
     about = "Debug events from apps: hub, CLI and MCP server"
 )]
 pub struct Cli {
-    /// Data directory holding `sessions/*.jsonl` [default: <repo>/.wiretrace]
+    /// Data directory holding `sessions/*.jsonl` [default: ~/.wiretrace]
     #[arg(long, env = "WIRETRACE_DIR", global = true)]
     pub dir: Option<PathBuf>,
     #[command(subcommand)]
@@ -124,7 +124,7 @@ impl TailArgs {
 /// # Errors
 /// Returns the command's failure, with context for the user.
 pub async fn run(cli: Cli) -> Result<()> {
-    let dir = cli.dir.map_or_else(DataDir::repo_default, DataDir::new);
+    let dir = DataDir::resolve(cli.dir)?;
     let result = match cli.command {
         Command::Hub {
             host,

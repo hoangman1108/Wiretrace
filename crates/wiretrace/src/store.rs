@@ -17,7 +17,7 @@ use tokio::fs::{self, File, OpenOptions};
 use tokio::io::AsyncWriteExt;
 use wiretrace_schema::{Event, EventKind, HubStamp, SCHEMA_VERSION};
 
-/// Where session files live. Resolved from `--dir`, `WIRETRACE_DIR`, or the repo's `.wiretrace`.
+/// Where session files live. Resolved from `--dir`, `WIRETRACE_DIR`, or `~/.wiretrace`.
 #[derive(Debug, Clone)]
 pub struct DataDir(PathBuf);
 
@@ -26,10 +26,18 @@ impl DataDir {
         Self(root.into())
     }
 
-    /// `<repo>/.wiretrace`, so the hub and the CLI agree without configuration.
-    #[must_use]
-    pub fn repo_default() -> Self {
-        Self(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.wiretrace"))
+    /// `dir` when given, else `~/.wiretrace`, so the app, the hub and the CLI agree without
+    /// configuration.
+    ///
+    /// # Errors
+    /// Fails when `dir` is `None` and the home directory is unknown.
+    pub fn resolve(dir: Option<PathBuf>) -> Result<Self> {
+        if let Some(dir) = dir {
+            return Ok(Self(dir));
+        }
+        let home = std::env::home_dir()
+            .context("find the home directory; set WIRETRACE_DIR to choose a data directory")?;
+        Ok(Self(home.join(".wiretrace")))
     }
 
     #[must_use]

@@ -87,10 +87,10 @@ $ wiretrace tail --type ws.frame --text orders
 
 `wiretrace show <session-id>.<seq>` prints one event in full. The MCP server gives an agent the
 same reach with three tools: `list_sessions`, `query_events` (the filters of `tail`) and
-`get_event`. For Claude Code, run this from the repo root:
+`get_event`. For Claude Code:
 
 ```bash
-claude mcp add wiretrace -- ~/.cargo/bin/wiretrace --dir "$PWD/.wiretrace" mcp
+claude mcp add wiretrace -- ~/.cargo/bin/wiretrace mcp
 ```
 
 An agent with a shell does not need the MCP server. It can run the CLI, and with `--json` it
@@ -128,7 +128,13 @@ The SDK is only added to development builds. Production bundles do not contain i
 
 ## Quick start
 
-Needs Rust (stable) and [Bun](https://bun.sh). Building the macOS app also needs the Tauri CLI:
+On an Apple silicon Mac, download the DMG from the
+[latest release](https://github.com/hoangman1108/Wiretrace/releases/latest) and drag Wiretrace to
+Applications. The app is not notarized, so macOS blocks the first launch: open it once, then go to
+System Settings > Privacy & Security and click Open Anyway. Opening it starts the hub and shows
+the UI in its own window.
+
+To build it yourself you need Rust (stable) and [Bun](https://bun.sh), plus the Tauri CLI:
 
 ```bash
 cargo install tauri-cli --version 2.13.0 --locked
@@ -142,9 +148,8 @@ bun install
 bun run app:build
 ```
 
-This builds `target/release/bundle/macos/Wiretrace.app`; drag it to Applications. Opening it
-starts the hub and shows the UI in its own window. The app is not signed, so the first launch
-needs right click > Open. For a quick run without bundling, use `bun run app`.
+This builds `target/release/bundle/macos/Wiretrace.app` and a DMG in `target/release/bundle/dmg/`.
+For a quick run without bundling, use `bun run app`.
 
 Then add the SDK to your app. App code is not touched; the change is a few lines of bundler config:
 
@@ -208,7 +213,7 @@ It listens on `0.0.0.0:8099` (`--port` or `WIRETRACE_PORT` to change), advertise
 - the LAN ingest URL for devices: `ws://<mac-ip>:8099/ingest`
 - a UI link with a token, for opening the UI from another machine
 
-Sessions go to `.wiretrace/sessions/` in this repo (`--dir` or `WIRETRACE_DIR` to change).
+Sessions go to `~/.wiretrace/sessions/` (`--dir` or `WIRETRACE_DIR` to change).
 
 </details>
 
