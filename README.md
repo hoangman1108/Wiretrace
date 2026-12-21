@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/logo.svg" height="72" alt="">
+  <img src="docs/images/cat-walk.gif" width="600" alt="A chubby pixel cat walks along a green wire and hops over the pulse running through it.">
 </p>
 
 <h1 align="center">Wiretrace</h1>
@@ -45,10 +45,38 @@ happened on the device. The warning the app logged sits right under the request 
   command for that event, to paste to an agent.
 - Reload the app and the window follows the new session. Name a session with the pencil button;
   the CLI and the MCP server show the same name.
-- The sidebar lists the sessions, each with a cat: it runs while events come in, lies awake when
-  the app is connected but quiet, startles at an error and sleeps once the app is gone. Collapse
-  the sidebar to keep only the cats.
 - **Settings** has light, dark and gradient themes, and the UI in English or Vietnamese.
+
+## A cat for every session
+
+Each session in the sidebar has its own cat, so you can tell how an app is doing without opening
+it. Collapse the sidebar and only the cats stay. A bigger one fills the detail pane until you pick
+an event, and it also tells you when the window has lost the hub.
+
+<table>
+  <tr>
+    <td width="20%" align="center" valign="top">
+      <img src="docs/images/cat-running.gif" width="120" alt="The cat trots."><br>
+      <b>Running</b><br>Events are coming in
+    </td>
+    <td width="20%" align="center" valign="top">
+      <img src="docs/images/cat-awake.gif" width="120" alt="The cat stands and sways its tail."><br>
+      <b>Waiting</b><br>App connected, nothing new
+    </td>
+    <td width="20%" align="center" valign="top">
+      <img src="docs/images/cat-startled.gif" width="120" alt="The cat jumps, wide-eyed, with a red exclamation mark."><br>
+      <b>Startled</b><br>An error or a 5xx
+    </td>
+    <td width="20%" align="center" valign="top">
+      <img src="docs/images/cat-asleep.gif" width="120" alt="The cat sleeps curled up."><br>
+      <b>Asleep</b><br>The app is gone
+    </td>
+    <td width="20%" align="center" valign="top">
+      <img src="docs/images/cat-lost.gif" width="120" alt="The cat looks around with a question mark."><br>
+      <b>Lost</b><br>The window lost the hub
+    </td>
+  </tr>
+</table>
 
 ## Find the one that failed
 
