@@ -24,6 +24,9 @@ use crate::store::{self, DataDir, SessionSummary, SessionWriter};
 pub const DEFAULT_PORT: u16 = 8099;
 pub const BONJOUR_TYPE: &str = "_wiretrace._tcp.local.";
 const UI_HTML: &str = include_str!("ui.html");
+/// Six 54x30 frames side by side: asleep, breathing in, blinking, then awake with the tail up,
+/// halfway and down.
+const CAT_PNG: &[u8] = include_bytes!("cat.png");
 const DEFAULT_EVENT_LIMIT: usize = 5000;
 
 #[derive(Debug, Clone)]
@@ -94,6 +97,10 @@ impl HubState {
 pub fn router(state: Arc<HubState>) -> Router {
     Router::new()
         .route("/", get(|| async { Html(UI_HTML) }))
+        .route(
+            "/cat.png",
+            get(|| async { ([(header::CONTENT_TYPE, "image/png")], CAT_PNG) }),
+        )
         .route("/live", get(live))
         .route("/api/sessions", get(api_sessions))
         .route(
