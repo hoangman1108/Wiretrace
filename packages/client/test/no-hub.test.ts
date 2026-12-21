@@ -15,9 +15,11 @@ const closedPort = () => {
 }
 
 const originalInfo = console.info
+const originalWarn = console.warn
 
 afterEach(() => {
   console.info = originalInfo
+  console.warn = originalWarn
 })
 
 const waitFor = async (done: () => boolean) => {
@@ -43,6 +45,23 @@ test("with no hub listening, fetch, console and the active client are restored",
   expect(globalThis.fetch).toBe(fetchBefore)
   expect(console.log).toBe(logBefore)
   expect(notices).toEqual([`wiretrace: no hub at ${hubUrl}, SDK off. Open Wiretrace and reload the app.`])
+})
+
+test("a console wrapper the app added after start survives the give-up", async () => {
+  const printed: unknown[] = []
+  console.info = () => undefined
+  console.warn = (...args: unknown[]) => printed.push(args[0])
+  startWiretrace({ hubUrl: `ws://127.0.0.1:${closedPort()}/ingest`, app: "test-app", platform: "ios", WebSocket })
+  const warn = console.warn.bind(console)
+  console.warn = (...args: unknown[]) => {
+    if (args[0] !== "noise") warn(...args)
+  }
+  await waitFor(() => activeClient() === undefined)
+  expect(activeClient()).toBeUndefined()
+
+  console.warn("noise")
+  console.warn("signal")
+  expect(printed).toEqual(["signal"])
 })
 
 test("a server that accepts the socket but never welcomes is given up after giveUpMs", async () => {

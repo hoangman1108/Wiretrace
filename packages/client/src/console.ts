@@ -41,13 +41,12 @@ const format = (arg: unknown): string => {
 
 /** Reports every console call as a `log` event, then calls the original. Returns the undo. */
 export const instrumentConsole = (target: ConsoleLike, client: () => DevtoolsClient | undefined): (() => void) => {
-  const originals = new Map<ConsoleMethod, (...args: unknown[]) => void>()
+  const undo: (() => void)[] = []
   let reporting = false
   for (const method of METHODS) {
     const original = target[method]
     if (typeof original !== "function") continue
-    originals.set(method, original)
-    target[method] = (...args: unknown[]) => {
+    const patched = (...args: unknown[]) => {
       const active = client()
       if (active && !reporting) {
         reporting = true
@@ -63,9 +62,14 @@ export const instrumentConsole = (target: ConsoleLike, client: () => DevtoolsCli
       }
       original.apply(target, args)
     }
+    target[method] = patched
+    // A wrapper the app added on top still calls `patched`, so restoring here would drop that wrapper.
+    undo.push(() => {
+      if (target[method] === patched) target[method] = original
+    })
   }
   return () => {
-    for (const [method, original] of originals) target[method] = original
+    for (const restore of undo) restore()
   }
 }
 
