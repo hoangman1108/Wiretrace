@@ -334,3 +334,19 @@ fn mcp_server_lists_and_queries() {
     assert!(is_error);
     assert!(message.as_str().unwrap().contains("4xx"));
 }
+
+#[test]
+fn reads_sessions_from_the_home_directory_by_default() {
+    let home = tempfile::tempdir().unwrap();
+    let data = fixture();
+    std::fs::rename(data.path(), home.path().join(".wiretrace")).unwrap();
+
+    let output = Command::new(env!("CARGO_BIN_EXE_wiretrace"))
+        .args(["sessions", "--json"])
+        .env("HOME", home.path())
+        .env_remove("WIRETRACE_DIR")
+        .output()
+        .unwrap();
+
+    assert_eq!(json_lines(&output).len(), 1);
+}

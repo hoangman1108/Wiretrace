@@ -5,11 +5,11 @@ The source of truth is the Rust crate [`crates/schema`](../crates/schema/src/lib
 ## Storage
 
 - One session = one JS runtime launch of one app (a JS reload starts a new session).
-- Each session is one file: `.wiretrace/sessions/<sessionId>.jsonl`.
+- Each session is one file: `~/.wiretrace/sessions/<sessionId>.jsonl`.
 - Line 1 is the `session` event. Every other line is one event, in `seq` order.
 - `sessionId` is `YYYYMMDD-HHMMSS-<4 random chars>` in device local time, so `ls` sorts sessions by start.
 - Event `id` is `<sessionId>.<seq>`, unique across sessions. The CLI and MCP take this id.
-- A session the user named also has `.wiretrace/sessions/<sessionId>.meta.json`, `{"name": "..."}`. The JSONL file is never rewritten; a session without a meta file has no name.
+- A session the user named also has `~/.wiretrace/sessions/<sessionId>.meta.json`, `{"name": "..."}`. The JSONL file is never rewritten; a session without a meta file has no name.
 
 ## Common fields
 

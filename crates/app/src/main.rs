@@ -2,6 +2,7 @@
 //! window keeps the hub running in the menu bar; Quit stops it.
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpStream};
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
@@ -27,7 +28,7 @@ fn main() -> Result<()> {
         .ok()
         .and_then(|value| value.parse().ok())
         .unwrap_or(DEFAULT_PORT);
-    let dir = std::env::var_os("WIRETRACE_DIR").map_or_else(DataDir::repo_default, DataDir::new);
+    let dir = DataDir::resolve(std::env::var_os("WIRETRACE_DIR").map(PathBuf::from))?;
 
     let app = tauri::Builder::default()
         .setup(move |app| {
