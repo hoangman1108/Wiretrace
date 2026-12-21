@@ -156,6 +156,22 @@
       .tabs button[aria-selected="true"] { border-bottom-color: var(--accent); color: var(--text); }
       #deleteOld[data-armed] { border-color: var(--bad); color: var(--bad); }
       .note { color: var(--muted); }
+      #updates[data-version] { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+      #updateNotice {
+        position: fixed;
+        right: 16px;
+        bottom: 16px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 12px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--panel);
+        box-shadow: 0 6px 24px rgb(0 0 0 / 0.25);
+      }
+      #updateNotice[hidden] { display: none; }
+      #updateText { margin-right: 8px; }
       #splash {
         position: fixed;
         inset: 0;
@@ -187,7 +203,13 @@
       <div class="live"><span id="dot" class="dot"></span><span id="liveText">offline</span></div>
       <button id="pause" aria-pressed="false" title="Stop adding new events to the list">Pause</button>
       <button id="deleteOld" title="Delete every session file except the one shown and connected ones">Delete old sessions</button>
+      <button id="updates" hidden title="Look for a new version of Wiretrace">Updates</button>
     </header>
+    <div id="updateNotice" role="status" hidden>
+      <span id="updateText"></span>
+      <button id="updateNow">Update…</button>
+      <button id="updateLater">Later</button>
+    </div>
     <div class="filters">
       <div role="group" aria-label="Type" id="types">
         <button data-type="" aria-pressed="true">All</button>
@@ -854,6 +876,32 @@
         }
       })
 
+      const UPDATE_CHECK_MS = 60 * 60 * 1000
+
+      // Only the macOS app can update itself, so a browser shows no Updates button.
+      const watchUpdates = (invoke) => {
+        const button = $("updates")
+        const notice = $("updateNotice")
+        const openPrompt = () => {
+          notice.hidden = true
+          invoke("check_for_updates")
+        }
+        button.hidden = false
+        button.addEventListener("click", openPrompt)
+        $("updateNow").addEventListener("click", openPrompt)
+        $("updateLater").addEventListener("click", () => { notice.hidden = true })
+        const look = async () => {
+          const version = await invoke("available_update")
+          if (!version || version === button.dataset.version) return
+          button.dataset.version = version
+          button.textContent = `Update to ${version}`
+          $("updateText").textContent = `Wiretrace ${version} is available`
+          notice.hidden = false
+        }
+        look()
+        setInterval(look, UPDATE_CHECK_MS)
+      }
+
       // Frames of cat.png with how long each shows, in ms.
       const WAKE_UP = [[0, 350], [1, 400], [0, 250], [2, 120], [3, 220], [2, 90], [3, 120]]
       const WAG = [[4, 110], [5, 110], [4, 110], [3, 110]]
@@ -895,6 +943,7 @@
       const loading = loadSessions(new URLSearchParams(location.search).get("session"))
       loading.then(connectLive)
       playSplash(loading)
+      if (window.__TAURI__) watchUpdates(window.__TAURI__.core.invoke)
     </script>
   </body>
 </html>

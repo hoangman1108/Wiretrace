@@ -1,0 +1,8 @@
+{
+  "identifier": "hub-page",
+  "description": "Lets the hub's page in the app window look for an update and open the update prompt",
+  "windows": ["main"],
+  "local": false,
+  "remote": { "urls": ["http://127.0.0.1:*"] },
+  "permissions": ["allow-available-update", "allow-check-for-updates"]
+}

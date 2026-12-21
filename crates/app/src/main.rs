@@ -36,6 +36,10 @@ fn main() -> Result<()> {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .invoke_handler(tauri::generate_handler![
+            updates::available_update,
+            updates::check_for_updates
+        ])
         .menu(app_menu)
         .on_menu_event(|app, event| on_menu_event(app, event.id().as_ref()))
         .setup(move |app| {
@@ -43,7 +47,6 @@ fn main() -> Result<()> {
             wait_for_hub(port)?;
             open_window(app.handle(), port)?;
             add_tray(app.handle())?;
-            updates::check_at_launch(app.handle());
             Ok(())
         })
         .build(tauri::generate_context!())
@@ -130,7 +133,7 @@ fn check_for_updates_item(app: &AppHandle) -> tauri::Result<MenuItem<Wry>> {
 fn on_menu_event(app: &AppHandle, id: &str) {
     match id {
         "open" => show_window(app),
-        CHECK_FOR_UPDATES => updates::check_on_request(app),
+        CHECK_FOR_UPDATES => updates::prompt(app),
         "quit" => app.exit(0),
         _ => {}
     }
