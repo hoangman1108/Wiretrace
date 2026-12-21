@@ -300,6 +300,15 @@ async fn live_feed_and_read_api() {
     let (status, body) = http_get(address, "/").await;
     assert_eq!(status, 200);
     assert!(body.contains("wiretrace"));
+    let (status, body) = http_get(address, "/logo.svg").await;
+    assert_eq!(status, 200);
+    assert!(body.contains("<svg"));
+    let (status, body) = http_get(address, "/api/version").await;
+    assert_eq!(status, 200);
+    assert_eq!(
+        serde_json::from_str::<Value>(&body).unwrap()["version"],
+        env!("CARGO_PKG_VERSION")
+    );
 }
 
 #[tokio::test]

@@ -4,15 +4,34 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>wiretrace</title>
+    <script>
+      // Runs before the first paint, so the page never flashes in another theme.
+      const THEME_KEY = "wiretrace.theme"
+      const RAIL_KEY = "wiretrace.sidebar"
+      const prefersDark = matchMedia("(prefers-color-scheme: dark)")
+      const applyTheme = () => {
+        const saved = localStorage.getItem(THEME_KEY) ?? "system"
+        document.documentElement.dataset.theme = saved === "system" ? (prefersDark.matches ? "dark" : "light") : saved
+      }
+      applyTheme()
+      prefersDark.addEventListener("change", applyTheme)
+      document.documentElement.toggleAttribute("data-rail", localStorage.getItem(RAIL_KEY) === "rail")
+      document.documentElement.toggleAttribute("data-app", "__TAURI__" in window)
+    </script>
     <style>
-      :root {
-        color-scheme: light dark;
+      :root { --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+      /* --page is behind everything and --chrome is what bars and the sidebar put over it. */
+      [data-theme="light"], [data-theme="blossom"] {
+        color-scheme: light;
         --bg: #ffffff;
         --panel: #f6f7f9;
+        --page: var(--bg);
+        --chrome: var(--panel);
         --line: #e3e5e9;
         --text: #1b1e24;
         --muted: #6b7280;
         --accent: #2563eb;
+        --on-accent: #ffffff;
         --select: #e8effd;
         --ok: #15803d;
         --warn: #b45309;
@@ -22,46 +41,186 @@
         --m-put: #4d7c0f;
         --m-patch: #4338ca;
         --m-delete: #a21caf;
-        --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
       }
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --bg: #111317;
-          --panel: #181b20;
-          --line: #2a2e35;
-          --text: #e6e8eb;
-          --muted: #8b929c;
-          --accent: #6ea0ff;
-          --select: #1f2a3d;
-          --ok: #4ade80;
-          --warn: #fbbf24;
-          --bad: #f87171;
-          --m-get: #67e8f9;
-          --m-post: #c084fc;
-          --m-put: #bef264;
-          --m-patch: #818cf8;
-          --m-delete: #f0abfc;
-        }
+      [data-theme="dark"], [data-theme="midnight"], [data-theme="aurora"], [data-theme="ocean"], [data-theme="sunset"] {
+        color-scheme: dark;
+        --bg: #111317;
+        --panel: #181b20;
+        --page: var(--bg);
+        --chrome: var(--panel);
+        --line: #2a2e35;
+        --text: #e6e8eb;
+        --muted: #8b929c;
+        --accent: #6ea0ff;
+        --on-accent: #0b1220;
+        --select: #1f2a3d;
+        --ok: #4ade80;
+        --warn: #fbbf24;
+        --bad: #f87171;
+        --m-get: #67e8f9;
+        --m-post: #c084fc;
+        --m-put: #bef264;
+        --m-patch: #818cf8;
+        --m-delete: #f0abfc;
+      }
+      [data-theme="midnight"] { --bg: #000000; --panel: #0b0c0e; --line: #1f2226; --select: #16233a; }
+      [data-theme="aurora"] {
+        --bg: #10192b;
+        --panel: #15233a;
+        --page: linear-gradient(135deg, #0a2e36 0%, #14213f 45%, #35195a 100%);
+        --chrome: rgb(8 14 28 / 0.35);
+        --line: rgb(255 255 255 / 0.11);
+        --muted: #a3b1c6;
+        --accent: #5eead4;
+        --select: rgb(94 234 212 / 0.17);
+        --bad: #fca5a5;
+        --m-post: #d8b4fe;
+        --m-patch: #a5b4fc;
+      }
+      [data-theme="ocean"] {
+        --bg: #0b1c33;
+        --panel: #102742;
+        --page: linear-gradient(160deg, #081428 0%, #0b2a47 60%, #0c4153 100%);
+        --chrome: rgb(4 14 30 / 0.35);
+        --line: rgb(255 255 255 / 0.11);
+        --muted: #a0b8cc;
+        --accent: #7dd3fc;
+        --select: rgb(125 211 252 / 0.18);
+        --bad: #fca5a5;
+        --m-post: #d8b4fe;
+        --m-patch: #a5b4fc;
+      }
+      [data-theme="sunset"] {
+        --bg: #26152b;
+        --panel: #331c36;
+        --page: linear-gradient(150deg, #1f1236 0%, #43193f 55%, #5a2829 100%);
+        --chrome: rgb(22 8 28 / 0.35);
+        --line: rgb(255 255 255 / 0.12);
+        --muted: #cbb2c4;
+        --accent: #fdba74;
+        --select: rgb(253 186 116 / 0.18);
+        --bad: #fca5a5;
+        --m-post: #d8b4fe;
+        --m-patch: #a5b4fc;
+      }
+      [data-theme="blossom"] {
+        --bg: #fffafc;
+        --panel: #fdf0f5;
+        --page: linear-gradient(145deg, #ffe9f1 0%, #f7ecff 50%, #e6f2ff 100%);
+        --chrome: rgb(255 255 255 / 0.5);
+        --line: rgb(90 40 80 / 0.14);
+        --muted: #6f6076;
+        --accent: #be185d;
+        --select: rgb(190 24 93 / 0.11);
+        --ok: #166534;
+        --warn: #92400e;
+        --bad: #b91c1c;
+        --m-get: #155e75;
       }
       * { box-sizing: border-box; }
       html, body { height: 100%; margin: 0; }
       body {
-        background: var(--bg);
+        background: var(--page) fixed;
         color: var(--text);
         font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         display: grid;
-        grid-template-rows: auto auto 1fr;
+        grid-template-columns: 248px minmax(0, 1fr);
       }
+      [data-rail] body { grid-template-columns: 78px minmax(0, 1fr); }
+      #content { display: grid; grid-template-rows: auto auto minmax(0, 1fr); min-width: 0; min-height: 0; }
       header, .filters {
         display: flex;
         gap: 8px;
         align-items: center;
         padding: 8px 12px;
         border-bottom: 1px solid var(--line);
-        background: var(--panel);
+        background: var(--chrome);
         flex-wrap: wrap;
       }
-      header h1 { font-size: 14px; margin: 0 8px 0 0; font-weight: 600; }
+      header h1 { font-size: 14px; margin: 0; font-weight: 600; max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      [hidden] { display: none !important; }
+      .icon { display: inline-grid; place-items: center; padding: 5px; color: var(--muted); background: none; border-color: transparent; }
+      .icon:hover { color: var(--text); }
+      .icon svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+      #sidebar { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); background: var(--chrome); }
+      .brand { display: flex; align-items: center; gap: 9px; padding: 10px 12px; font-weight: 600; font-size: 14px; }
+      .brand img { width: 30px; height: 30px; }
+      .brand > * { pointer-events: none; }
+      /* The app's window has no title bar of its own: its buttons sit over this corner. */
+      [data-app] .brand { padding-top: 36px; }
+      .side-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 12px; font-size: 12px; color: var(--muted); }
+      #sessions { flex: 1; overflow: auto; padding: 4px 6px; min-height: 0; }
+      .session { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; column-gap: 9px; align-items: center; width: 100%; padding: 6px; border-color: transparent; background: none; text-align: left; }
+      .session:hover { background: var(--chrome); border-color: var(--line); }
+      .session[aria-current="true"] { background: var(--select); }
+      .session b, .session small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .session b { font-weight: 500; }
+      .session small, .session .events { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+      .side-foot { display: flex; align-items: center; justify-content: space-between; padding: 6px; border-top: 1px solid var(--line); }
+      #openSettings { display: flex; align-items: center; gap: 7px; }
+      [data-rail] :is(.side-head, .brand span, .session > :not(.cat), #openSettings span) { display: none; }
+      [data-rail] .brand { justify-content: center; }
+      [data-rail] .session { display: block; }
+      [data-rail] #sessions { scrollbar-width: none; }
+      [data-rail] .side-foot { flex-direction: column; gap: 2px; }
+      [data-rail] #collapse svg { transform: scaleX(-1); }
+
+      /* cat.png holds 16 frames of 40x30 in a row, so frame n sits at n / 15. */
+      .cat {
+        display: block;
+        width: calc(40px * var(--zoom, 1));
+        height: calc(30px * var(--zoom, 1));
+        background-image: var(--cat);
+        background-size: 1600% 100%;
+        image-rendering: pixelated;
+        animation: var(--moves, none) step-end infinite;
+      }
+      .cat.asleep { --moves: cat-asleep 2.6s; }
+      .cat.awake { --moves: cat-awake 3.4s; background-position-x: 20%; }
+      .cat.running { --moves: cat-running 540ms; background-position-x: 60%; }
+      .cat.lost { --moves: cat-lost 2.4s; background-position-x: 80%; }
+      .cat.startled { --moves: cat-startled 320ms; background-position-x: 93.333%; }
+      @keyframes cat-asleep { 0% { background-position-x: 0%; } 50% { background-position-x: 6.667%; } }
+      @keyframes cat-awake {
+        0%, 86%, 96% { background-position-x: 20%; }
+        50%, 68% { background-position-x: 26.667%; }
+        58% { background-position-x: 33.333%; }
+        92% { background-position-x: 13.333%; }
+      }
+      @keyframes cat-running {
+        0% { background-position-x: 40%; }
+        16.667% { background-position-x: 46.667%; }
+        33.333% { background-position-x: 53.333%; }
+        50% { background-position-x: 60%; }
+        66.667% { background-position-x: 66.667%; }
+        83.333% { background-position-x: 73.333%; }
+      }
+      @keyframes cat-lost { 0% { background-position-x: 80%; } 85% { background-position-x: 86.667%; } }
+      @keyframes cat-startled { 0% { background-position-x: 93.333%; } 50% { background-position-x: 100%; } }
+      @media (prefers-reduced-motion: reduce) { .cat { animation: none; } }
+      #scene { --zoom: 4; margin: 32px auto 20px; }
+
+      #settings { width: 460px; max-width: calc(100vw - 32px); padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--text); box-shadow: 0 20px 60px rgb(0 0 0 / 0.4); }
+      #settings::backdrop { background: rgb(0 0 0 / 0.4); }
+      #settings h2 { margin: 0; font-size: 15px; }
+      #settings h3 { margin: 0 0 8px; font-size: 12px; font-weight: 500; color: var(--muted); }
+      #settings section { padding: 14px 18px; border-top: 1px solid var(--line); }
+      .settings-head, .setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .settings-head { padding: 12px 12px 12px 18px; }
+      .setting h3 { margin: 0 !important; }
+      .about { display: flex; align-items: center; gap: 12px; }
+      .about img { width: 44px; height: 44px; }
+      .about div { flex: 1; }
+      #themes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+      #themes label { cursor: pointer; text-align: center; font-size: 12px; }
+      #themes input { position: absolute; opacity: 0; pointer-events: none; }
+      .swatch { display: grid; align-content: center; gap: 5px; height: 52px; margin-bottom: 5px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--page); }
+      .swatch::before, .swatch::after { content: ""; height: 5px; border-radius: 3px; background: var(--accent); width: 45%; }
+      .swatch::after { background: var(--muted); width: 80%; }
+      .swatch.system { background: linear-gradient(115deg, #ffffff 50%, #111317 50%); }
+      #themes input:checked + .swatch { outline: 2px solid var(--accent); outline-offset: 2px; }
+      #themes input:focus-visible + .swatch { outline: 3px solid var(--accent); outline-offset: 3px; }
       select, input, button {
         font: inherit;
         color: inherit;
@@ -72,11 +231,9 @@
       }
       button { cursor: pointer; }
       button:hover { border-color: var(--accent); }
-      button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+      button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
       input { min-width: 0; }
-      #session { max-width: 440px; }
       #sessionName { width: 280px; }
-      #sessionId { font-family: var(--mono); font-size: 11px; user-select: all; }
       .toggle { display: flex; align-items: center; gap: 4px; color: var(--muted); cursor: pointer; user-select: none; }
       .toggle input { margin: 0; padding: 0; }
       #status { width: 150px; }
@@ -84,7 +241,7 @@
       .live { display: flex; align-items: center; gap: 6px; color: var(--muted); margin-left: auto; }
       .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--bad); }
       .dot.on { background: var(--ok); }
-      main { display: grid; grid-template-columns: minmax(380px, 1fr) minmax(360px, 1fr); min-height: 0; }
+      main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); min-height: 0; }
       #list { overflow: auto; overflow-anchor: none; border-right: 1px solid var(--line); }
       th button { all: unset; cursor: pointer; }
       th button:hover { color: var(--text); }
@@ -93,15 +250,17 @@
       thead th {
         position: sticky;
         top: 0;
-        background: var(--panel);
+        background: var(--chrome);
+        backdrop-filter: blur(14px);
         text-align: left;
+        white-space: nowrap;
         font-weight: 500;
         color: var(--muted);
         padding: 5px 8px;
         border-bottom: 1px solid var(--line);
       }
       tbody tr { cursor: pointer; }
-      tbody tr:hover { background: var(--panel); }
+      tbody tr:hover { background: var(--chrome); }
       tbody tr.selected { background: var(--select); }
       td { padding: 3px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
       td.summary { overflow: hidden; text-overflow: ellipsis; max-width: 0; width: 100%; }
@@ -127,7 +286,7 @@
       pre {
         margin: 0;
         padding: 8px 10px;
-        background: var(--panel);
+        background: var(--chrome);
         border: 1px solid var(--line);
         border-radius: 6px;
         font: 12px/1.5 var(--mono);
@@ -139,7 +298,7 @@
       .actions { display: flex; gap: 6px; margin: 8px 0; }
       .timeline { font-family: var(--mono); font-size: 12px; }
       .timeline .row { display: grid; grid-template-columns: 76px 22px 1fr; gap: 6px; padding: 2px 4px; cursor: pointer; border-radius: 4px; }
-      .timeline .row:hover { background: var(--panel); }
+      .timeline .row:hover { background: var(--chrome); }
       .timeline .row.selected { background: var(--select); }
       .timeline .text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .empty { color: var(--muted); padding: 24px; text-align: center; }
@@ -149,6 +308,7 @@
       .chip:hover { text-decoration: line-through; }
       .dur { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
       .bar { height: 4px; border-radius: 2px; background: var(--accent); opacity: 0.6; }
+      @media (max-width: 900px) { .bar { display: none; } }
       .bar.slow { background: var(--warn); }
       .bar.very-slow { background: var(--bad); }
       .tabs { display: flex; gap: 0; margin: 12px 0 4px; border-bottom: 1px solid var(--line); }
@@ -156,7 +316,7 @@
       .tabs button[aria-selected="true"] { border-bottom-color: var(--accent); color: var(--text); }
       #deleteOld[data-armed] { border-color: var(--bad); color: var(--bad); }
       .note { color: var(--muted); }
-      #updates[data-version] { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+      #updates { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
       #updateNotice {
         position: fixed;
         right: 16px;
@@ -170,7 +330,6 @@
         background: var(--panel);
         box-shadow: 0 6px 24px rgb(0 0 0 / 0.25);
       }
-      #updateNotice[hidden] { display: none; }
       #updateText { margin-right: 8px; }
       #splash {
         position: fixed;
@@ -185,62 +344,173 @@
         font: 13px var(--mono);
         transition: opacity 250ms;
       }
-      #splash[hidden] { display: none; }
       #splash[data-leaving] { opacity: 0; pointer-events: none; }
-      #cat { width: 324px; height: 180px; background-size: 600% 100%; image-rendering: pixelated; }
+      #cat { --zoom: 6; }
     </style>
   </head>
   <body>
-    <div id="splash" aria-hidden="true" hidden><div id="cat"></div>wiretrace</div>
-    <header>
-      <h1>wiretrace</h1>
-      <select id="session" aria-label="Session"></select>
-      <input id="sessionName" hidden maxlength="80" aria-label="Session name" />
-      <button id="rename" title="Name this session. The name is kept by the hub, so the CLI and MCP show it too">Rename</button>
-      <span id="sessionId" class="note" title="Session id"></span>
-      <label class="toggle" title="List only sessions whose app is connected now"><input type="checkbox" id="liveOnly" />Live only</label>
+    <div id="splash" aria-hidden="true" hidden><div id="cat" class="cat"></div>wiretrace</div>
+    <aside id="sidebar">
+      <div class="brand" data-tauri-drag-region><img class="logo" alt="" /><span>wiretrace</span></div>
+      <div class="side-head">
+        <span data-t="sessions"></span>
+        <label class="toggle" data-t-title="liveOnlyHint"><input type="checkbox" id="liveOnly" /><span data-t="liveOnly"></span></label>
+      </div>
+      <nav id="sessions" data-t-label="sessions"></nav>
+      <div class="side-foot">
+        <button id="openSettings" class="icon" data-t-title="settings" data-t-label="settings">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5h6M12 4.5h2M2 11.5h2M8 11.5h6" /><circle cx="10" cy="4.5" r="1.9" /><circle cx="6" cy="11.5" r="1.9" /></svg>
+          <span data-t="settings"></span>
+        </button>
+        <button id="collapse" class="icon">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5 3.5 8 8 12.5M12.5 3.5 8 8l4.5 4.5" /></svg>
+        </button>
+      </div>
+    </aside>
+    <div id="content">
+    <header data-tauri-drag-region>
+      <h1 id="sessionTitle"></h1>
+      <input id="sessionName" hidden maxlength="80" data-t-label="sessionName" />
+      <button id="rename" class="icon" data-t-label="rename">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m10.5 2.8 2.7 2.7L5.5 13.2l-3.3.6.6-3.3z" /></svg>
+      </button>
+      <button id="copyId" class="icon" data-t-label="copyId">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.3 2 4.7 14M11.3 2 9.7 14M2.5 5.5h11.3M2.2 10.5h11.3" /></svg>
+      </button>
       <span id="count" class="note"></span>
-      <div class="live"><span id="dot" class="dot"></span><span id="liveText">offline</span></div>
-      <button id="pause" aria-pressed="false" title="Stop adding new events to the list">Pause</button>
-      <button id="deleteOld" title="Delete every session file except the one shown and connected ones">Delete old sessions</button>
-      <button id="updates" hidden title="Look for a new version of Wiretrace">Updates</button>
+      <div class="live"><span id="dot" class="dot"></span><span id="liveText"></span></div>
+      <button id="pause" aria-pressed="false" data-t-title="pauseHint"></button>
+      <button id="deleteOld" data-t-title="deleteOldHint"></button>
+      <button id="updates" hidden></button>
     </header>
-    <div id="updateNotice" role="status" hidden>
-      <span id="updateText"></span>
-      <button id="updateNow">Update…</button>
-      <button id="updateLater">Later</button>
-    </div>
     <div class="filters">
-      <div role="group" aria-label="Type" id="types">
-        <button data-type="" aria-pressed="true">All</button>
+      <div role="group" data-t-label="type" id="types">
+        <button data-type="" aria-pressed="true" data-t="all"></button>
         <button data-type="http" aria-pressed="false">HTTP</button>
         <button data-type="ws" aria-pressed="false">WS</button>
         <button data-type="log" aria-pressed="false">Log</button>
         <button data-type="error" aria-pressed="false">Error</button>
       </div>
-      <input id="status" placeholder="status: >=400, 4xx, error" aria-label="Status filter" />
+      <input id="status" placeholder="status: >=400, 4xx, error" data-t-label="statusFilter" />
       <select id="socket" aria-label="Socket" hidden></select>
-      <input id="search" placeholder="Search URL, message, body" aria-label="Search" />
-      <div id="mutes" aria-label="Muted WebSocket frames"></div>
+      <input id="search" data-t-placeholder="searchHint" data-t-label="search" />
+      <div id="mutes" data-t-label="muted"></div>
     </div>
     <main>
       <div id="list">
         <table>
           <thead>
-            <tr><th><button id="order"></button></th><th>type</th><th>what</th><th class="num">ms</th></tr>
+            <tr><th><button id="order"></button></th><th data-t="colType"></th><th data-t="colWhat"></th><th class="num">ms</th></tr>
           </thead>
           <tbody id="rows"></tbody>
         </table>
         <div id="empty" class="empty"></div>
       </div>
-      <section id="detail"><div class="empty">Select an event.</div></section>
+      <section id="detail"></section>
     </main>
+    </div>
+    <div id="updateNotice" role="status" hidden>
+      <span id="updateText"></span>
+      <button id="updateNow" data-t="updateNow"></button>
+      <button id="updateLater" data-t="later"></button>
+    </div>
+    <dialog id="settings" aria-labelledby="settingsTitle">
+      <div class="settings-head">
+        <h2 id="settingsTitle" data-t="settings"></h2>
+        <button id="closeSettings" class="icon" data-t-label="close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" /></svg></button>
+      </div>
+      <section>
+        <h3 data-t="theme"></h3>
+        <div id="themes" role="radiogroup" data-t-label="theme"></div>
+      </section>
+      <section class="setting">
+        <h3 id="languageTitle" data-t="language"></h3>
+        <select id="language" aria-labelledby="languageTitle"><option value="en">English</option><option value="vi">Tiếng Việt</option></select>
+      </section>
+      <section class="about">
+        <img class="logo" alt="" />
+        <div><b>Wiretrace</b><br /><span id="version" class="note"></span></div>
+        <button id="checkUpdates" hidden data-t="checkUpdates"></button>
+      </section>
+    </dialog>
     <script>
       "use strict"
       const token = new URLSearchParams(location.search).get("token")
       const withToken = (path) => (token ? `${path}${path.includes("?") ? "&" : "?"}token=${encodeURIComponent(token)}` : path)
       const $ = (id) => document.getElementById(id)
       const MAX_ROWS = 3000
+
+      const TEXT = {
+        en: {
+          sessions: "Sessions", liveOnly: "Live only", liveOnlyHint: "List only sessions whose app is connected now",
+          settings: "Settings", close: "Close", theme: "Theme", language: "Language",
+          collapse: "Hide session names", expand: "Show session names",
+          sessionName: "Session name", rename: "Rename", renameHint: "Name this session. The CLI and MCP show the name too",
+          renameFailed: "Rename failed", copyId: "Copy session ID", copied: "Copied",
+          copyIdHint: (id) => `Copy session ID ${id}\nThe CLI and MCP find the session by it`,
+          noSessions: "No sessions yet", noLiveSessions: "No live sessions",
+          events: (n) => `${n} ${n === 1 ? "event" : "events"}`,
+          count: (shown, all) => `${shown} / ${all} events`, countPaused: (shown, all) => `${shown} / ${all} events (paused)`,
+          live: "live", offline: "offline", reconnecting: "reconnecting",
+          pause: "Pause", resume: "Resume", pauseHint: "Stop adding new events to the list",
+          deleteOld: "Delete old sessions", deleteOldHint: "Delete every session file except the one shown and connected ones",
+          deleteConfirm: (n) => `Delete ${n} older? Click again`, deleting: "Deleting...", deleteKept: (n) => `${n} still connected, kept`,
+          type: "Type", all: "All", statusFilter: "Status filter", search: "Search", searchHint: "Search URL, message, body",
+          muted: "Muted WebSocket frames", mutedChip: (topic, n) => `${topic} · ${n} hidden`, mutedHint: "Show these frames again",
+          mute: "Mute frames like this", unmute: "Unmute frames like this", allSockets: "All sockets",
+          colTime: "time", colType: "type", colWhat: "what",
+          newestFirst: "Newest first. Click for oldest first", oldestFirst: "Oldest first. Click for newest first",
+          noMatch: "No events match the filters.", noEvents: "No events yet. Start the app with the SDK pointed at this hub.",
+          sceneRunning: "Events are coming in", sceneAwake: "App connected, waiting for events", sceneAsleep: "Session ended",
+          sceneStartled: "Something just failed", sceneLost: "Lost the hub, reconnecting", sceneNone: "Waiting for an app to connect",
+          selectEvent: "Select an event to see its details.",
+          none: "none", bytes: (n) => `${n} bytes`, truncated: "truncated", binary: (n) => `<binary ${n} bytes>`,
+          query: "Query", body: "Body", request: "Request", response: "Response", headers: "Headers", raw: "Raw",
+          sent: "Sent", received: "Received", timeline: "Socket timeline", message: "Message", args: "Arguments", stack: "Stack", noStack: "no stack",
+          copyEventId: "Copy id", copyCli: "Copy CLI", copyJson: "Copy JSON", copyCurl: "Copy as cURL",
+          updateTo: (v) => `Update to ${v}`, updateReady: (v) => `Wiretrace ${v} is available`, updateNow: "Update…", later: "Later",
+          checkUpdates: "Check for updates", version: (v) => `Version ${v}`,
+          themes: { system: "System", light: "Light", dark: "Dark", midnight: "Midnight", aurora: "Aurora", ocean: "Ocean", sunset: "Sunset", blossom: "Blossom" },
+        },
+        vi: {
+          sessions: "Phiên", liveOnly: "Đang chạy", liveOnlyHint: "Chỉ hiện phiên có app đang kết nối",
+          settings: "Cài đặt", close: "Đóng", theme: "Giao diện", language: "Ngôn ngữ",
+          collapse: "Ẩn tên phiên", expand: "Hiện tên phiên",
+          sessionName: "Tên phiên", rename: "Đổi tên", renameHint: "Đặt tên cho phiên này. CLI và MCP cũng hiện tên này",
+          renameFailed: "Đổi tên không được", copyId: "Copy ID phiên", copied: "Đã copy",
+          copyIdHint: (id) => `Copy ID phiên ${id}\nCLI và MCP dùng ID này để tìm phiên`,
+          noSessions: "Chưa có phiên nào", noLiveSessions: "Không có phiên nào đang chạy",
+          events: (n) => `${n} sự kiện`,
+          count: (shown, all) => `${shown} / ${all} sự kiện`, countPaused: (shown, all) => `${shown} / ${all} sự kiện (tạm dừng)`,
+          live: "trực tiếp", offline: "ngoại tuyến", reconnecting: "đang kết nối lại",
+          pause: "Tạm dừng", resume: "Tiếp tục", pauseHint: "Ngừng thêm sự kiện mới vào danh sách",
+          deleteOld: "Xóa phiên cũ", deleteOldHint: "Xóa mọi phiên, trừ phiên đang xem và phiên đang kết nối",
+          deleteConfirm: (n) => `Xóa ${n} phiên cũ? Bấm lần nữa`, deleting: "Đang xóa...", deleteKept: (n) => `Giữ lại ${n} phiên đang kết nối`,
+          type: "Loại", all: "Tất cả", statusFilter: "Lọc theo status", search: "Tìm kiếm", searchHint: "Tìm URL, message, body",
+          muted: "Frame WebSocket đã ẩn", mutedChip: (topic, n) => `${topic} · ẩn ${n}`, mutedHint: "Hiện lại các frame này",
+          mute: "Ẩn các frame giống vậy", unmute: "Hiện các frame giống vậy", allSockets: "Mọi socket",
+          colTime: "giờ", colType: "loại", colWhat: "nội dung",
+          newestFirst: "Mới nhất trước. Bấm để xem cũ nhất trước", oldestFirst: "Cũ nhất trước. Bấm để xem mới nhất trước",
+          noMatch: "Không có sự kiện nào khớp bộ lọc.", noEvents: "Chưa có sự kiện. Mở app có SDK trỏ tới hub này.",
+          sceneRunning: "Sự kiện đang về", sceneAwake: "App đã kết nối, đang chờ sự kiện", sceneAsleep: "Phiên đã kết thúc",
+          sceneStartled: "Vừa có lỗi", sceneLost: "Mất kết nối với hub, đang thử lại", sceneNone: "Đang chờ app kết nối",
+          selectEvent: "Chọn một sự kiện để xem chi tiết.",
+          none: "không có", bytes: (n) => `${n} byte`, truncated: "bị cắt bớt", binary: (n) => `<nhị phân ${n} byte>`,
+          query: "Query", body: "Body", request: "Request", response: "Response", headers: "Headers", raw: "Raw",
+          sent: "Đã gửi", received: "Đã nhận", timeline: "Dòng thời gian của socket", message: "Message", args: "Tham số", stack: "Stack", noStack: "không có stack",
+          copyEventId: "Copy id", copyCli: "Copy lệnh CLI", copyJson: "Copy JSON", copyCurl: "Copy dạng cURL",
+          updateTo: (v) => `Cập nhật lên ${v}`, updateReady: (v) => `Đã có Wiretrace ${v}`, updateNow: "Cập nhật…", later: "Để sau",
+          checkUpdates: "Kiểm tra cập nhật", version: (v) => `Phiên bản ${v}`,
+          themes: { system: "Theo máy", light: "Sáng", dark: "Tối", midnight: "Đen", aurora: "Cực quang", ocean: "Đại dương", sunset: "Hoàng hôn", blossom: "Hoa anh đào" },
+        },
+      }
+      const LANGUAGE_KEY = "wiretrace.language"
+      const savedLanguage = localStorage.getItem(LANGUAGE_KEY)
+      let language = savedLanguage in TEXT ? savedLanguage : navigator.language.startsWith("vi") ? "vi" : "en"
+      const t = (key, ...args) => {
+        const text = TEXT[language][key]
+        return typeof text === "function" ? text(...args) : text
+      }
 
       const MUTES_KEY = "wiretrace.mutes"
       const LIVE_ONLY_KEY = "wiretrace.liveOnly"
@@ -259,6 +529,9 @@
         mutes: new Set(JSON.parse(localStorage.getItem(MUTES_KEY) || "[]")),
         liveOnly: localStorage.getItem(LIVE_ONLY_KEY) === "true",
         newestFirst: localStorage.getItem(ORDER_KEY) !== "oldest",
+        connected: null,
+        version: "",
+        update: "",
       }
 
       const el = (tag, attrs = {}, ...children) => {
@@ -325,7 +598,7 @@
         if (!body) return ""
         if (body.kind === "json") return JSON.stringify(body.json)
         if (body.kind === "text") return body.text
-        return `<binary ${body.size} bytes>`
+        return t("binary", body.size)
       }
 
       const summary = (e) => {
@@ -412,8 +685,8 @@
         )
 
       const renderOrder = () => {
-        $("order").textContent = state.newestFirst ? "time ↓" : "time ↑"
-        $("order").title = state.newestFirst ? "Newest first. Click for oldest first" : "Oldest first. Click for newest first"
+        $("order").textContent = `${t("colTime")} ${state.newestFirst ? "↓" : "↑"}`
+        $("order").title = t(state.newestFirst ? "newestFirst" : "oldestFirst")
       }
 
       const scrollToNewest = () => {
@@ -426,16 +699,14 @@
         if (state.newestFirst) visible.reverse()
         $("rows").replaceChildren(...visible.map(row))
         showEmpty(visible.length)
-        $("count").textContent = `${visible.length} / ${state.events.length} events`
+        $("count").textContent = t("count", visible.length, state.events.length)
         renderSockets()
         renderMutes()
       }
 
       const showEmpty = (visibleCount) => {
         $("empty").hidden = visibleCount > 0
-        $("empty").textContent = state.events.length
-          ? "No events match the filters."
-          : "No events yet. Start the app with the SDK pointed at this hub."
+        $("empty").textContent = t(state.events.length ? "noMatch" : "noEvents")
       }
 
       const renderMutes = () => {
@@ -446,7 +717,7 @@
         }
         $("mutes").replaceChildren(
           ...[...counts].map(([topic, count]) =>
-            el("button", { class: "chip", title: "Show these frames again", onclick: () => setMuted(topic, false) }, `${topic} · ${count} hidden`)
+            el("button", { class: "chip", title: t("mutedHint"), onclick: () => setMuted(topic, false) }, t("mutedChip", topic, count))
           )
         )
       }
@@ -466,7 +737,7 @@
         for (const e of state.events) if (e.type === "ws.connect") sockets.set(e.socketId, e.url)
         const select = $("socket")
         select.hidden = state.type !== "ws" || sockets.size === 0
-        const options = [el("option", { value: "" }, "All sockets")]
+        const options = [el("option", { value: "" }, t("allSockets"))]
         for (const [id, url] of sockets) options.push(el("option", { value: id }, `${id.split(".").pop()} ${url}`))
         select.replaceChildren(...options)
         select.value = state.socket
@@ -491,7 +762,7 @@
       const append = (events) => {
         addEvents(events)
         if (state.paused) {
-          $("count").textContent = `${state.events.filter(matches).length} / ${state.events.length} events (paused)`
+          $("count").textContent = t("countPaused", state.events.filter(matches).length, state.events.length)
           return
         }
         const list = $("list")
@@ -502,7 +773,7 @@
         for (const e of events) if (matches(e)) insertRow(rows, e)
         while (rows.childElementCount > MAX_ROWS) (state.newestFirst ? rows.lastElementChild : rows.firstElementChild).remove()
         showEmpty(rows.childElementCount)
-        $("count").textContent = `${rows.childElementCount} / ${state.events.length} events`
+        $("count").textContent = t("count", rows.childElementCount, state.events.length)
         if (events.some((e) => e.type === "ws.connect")) renderSockets()
         if (state.mutes.size && events.some((e) => state.mutes.has(frameTopic(e)))) renderMutes()
         if (atNewest) scrollToNewest()
@@ -511,14 +782,14 @@
 
       const kvTable = (record) => {
         const entries = Object.entries(record || {})
-        if (!entries.length) return el("div", { class: "note" }, "none")
+        if (!entries.length) return el("div", { class: "note" }, t("none"))
         return el("table", { class: "kv" }, ...entries.map(([k, v]) => el("tr", {}, el("td", {}, k), el("td", {}, String(v)))))
       }
 
       const bodyView = (body) => {
-        if (!body) return el("div", { class: "note" }, "none")
-        const info = `${body.size} bytes${body.contentType ? ` · ${body.contentType}` : ""}${body.truncated ? " · truncated" : ""}`
-        const text = body.kind === "json" ? JSON.stringify(body.json, null, 2) : body.kind === "text" ? body.text : `<binary ${body.size} bytes>`
+        if (!body) return el("div", { class: "note" }, t("none"))
+        const info = [t("bytes", body.size), body.contentType, body.truncated && t("truncated")].filter(Boolean).join(" · ")
+        const text = body.kind === "json" ? JSON.stringify(body.json, null, 2) : body.kind === "text" ? body.text : t("binary", body.size)
         return el("div", {}, el("div", { class: "note" }, info), el("pre", {}, text))
       }
 
@@ -553,21 +824,16 @@
           }
           params[decode(k)] = decode(v)
         }
-        return [el("h3", {}, "Query"), kvTable(params)]
+        return [el("h3", {}, t("query")), kvTable(params)]
       }
 
-      const HTTP_TABS = [
-        ["response", "Response"],
-        ["request", "Request"],
-        ["headers", "Headers"],
-        ["raw", "Raw"],
-      ]
+      const HTTP_TABS = ["response", "request", "headers", "raw"]
 
       const httpTab = (e, tab) => {
-        if (tab === "request") return [...(queryTable(e.url) || []), el("h3", {}, "Body"), bodyView(e.request.body)]
+        if (tab === "request") return [...(queryTable(e.url) || []), el("h3", {}, t("body")), bodyView(e.request.body)]
         if (tab === "headers") {
-          const parts = [el("h3", {}, "Request"), kvTable(e.request.headers)]
-          if (e.response) parts.push(el("h3", {}, "Response"), kvTable(e.response.headers))
+          const parts = [el("h3", {}, t("request")), kvTable(e.request.headers)]
+          if (e.response) parts.push(el("h3", {}, t("response")), kvTable(e.response.headers))
           return parts
         }
         if (tab === "raw") return [el("pre", {}, JSON.stringify(e, null, 2))]
@@ -581,7 +847,7 @@
         const tabs = el(
           "div",
           { class: "tabs", role: "tablist" },
-          ...HTTP_TABS.map(([id, label]) =>
+          ...HTTP_TABS.map((id) =>
             el(
               "button",
               {
@@ -593,7 +859,7 @@
                   panel.replaceChildren(...httpTab(e, id))
                 },
               },
-              label
+              t(id)
             )
           )
         )
@@ -627,12 +893,12 @@
       }
 
       const detailFor = (e) => {
-        const actions = [copyButton("Copy id", e.id), copyButton("Copy CLI", `wiretrace show ${e.id}`), copyButton("Copy JSON", JSON.stringify(e, null, 2))]
-        if (e.type === "http") actions.unshift(copyButton("Copy as cURL", curlFor(e)))
+        const actions = [copyButton(t("copyEventId"), e.id), copyButton(t("copyCli"), `wiretrace show ${e.id}`), copyButton(t("copyJson"), JSON.stringify(e, null, 2))]
+        if (e.type === "http") actions.unshift(copyButton(t("copyCurl"), curlFor(e)))
         const topic = frameTopic(e)
         if (topic) {
           const muted = state.mutes.has(topic)
-          actions.push(el("button", { title: topic, onclick: () => setMuted(topic, !muted) }, muted ? "Unmute frames like this" : "Mute frames like this"))
+          actions.push(el("button", { title: topic, onclick: () => setMuted(topic, !muted) }, t(muted ? "unmute" : "mute")))
         }
         const parts = [
           el("h2", {}, summary(e)),
@@ -641,15 +907,15 @@
         ]
         if (e.type === "http") return [...parts, ...httpDetail(e)]
         if (e.type.startsWith("ws.")) {
-          if (e.type === "ws.frame") parts.push(el("h3", {}, e.dir === "out" ? "Sent" : "Received"), bodyView(e.data))
-          parts.push(el("h3", {}, "Socket timeline"), socketTimeline(e))
+          if (e.type === "ws.frame") parts.push(el("h3", {}, t(e.dir === "out" ? "sent" : "received")), bodyView(e.data))
+          parts.push(el("h3", {}, t("timeline")), socketTimeline(e))
         } else if (e.type === "log") {
-          parts.push(el("h3", {}, "Message"), el("pre", {}, e.message))
-          if (e.args) parts.push(el("h3", {}, "Arguments"), el("pre", {}, JSON.stringify(e.args, null, 2)))
+          parts.push(el("h3", {}, t("message")), el("pre", {}, e.message))
+          if (e.args) parts.push(el("h3", {}, t("args")), el("pre", {}, JSON.stringify(e.args, null, 2)))
         } else if (e.type === "error") {
-          parts.push(el("h3", {}, "Stack"), el("pre", {}, e.stack || "no stack"))
+          parts.push(el("h3", {}, t("stack")), el("pre", {}, e.stack || t("noStack")))
         }
-        parts.push(el("h3", {}, "Raw"), el("pre", {}, JSON.stringify(e, null, 2)))
+        parts.push(el("h3", {}, t("raw")), el("pre", {}, JSON.stringify(e, null, 2)))
         return parts
       }
 
@@ -657,43 +923,108 @@
         state.selected = id
         for (const tr of document.querySelectorAll("tbody tr")) tr.classList.toggle("selected", tr.dataset.id === id)
         const e = state.events.find((x) => x.id === id)
-        $("detail").replaceChildren(...(e ? detailFor(e) : [el("div", { class: "empty" }, "Select an event.")]))
+        $("detail").replaceChildren(...(e ? detailFor(e) : emptyDetail()))
       }
 
-      // "mobile · ios · 09:11", with the date when not today and seconds when two would read the same.
-      const startedLabel = (s, seconds) => {
+      // How a session's app is doing, which picks the cat shown for it.
+      const BUSY_MS = 4000
+      const STARTLED_MS = 1800
+      const activity = new Map()
+      const isFailure = (e) => e.type === "error" || e.type === "ws.error" || (e.type === "http" && (httpStatus(e) ?? 599) >= 500)
+      const moodOf = (s) => {
+        if (!s.live) return "asleep"
+        const { seenAt = 0, failedAt = 0 } = activity.get(s.id) ?? {}
+        if (Date.now() - failedAt < STARTLED_MS) return "startled"
+        return Date.now() - seenAt < BUSY_MS ? "running" : "awake"
+      }
+      const noteActivity = (events) => {
+        const now = Date.now()
+        for (const e of events) {
+          const s = state.sessions.find((x) => x.id === e.sessionId)
+          if (s) s.events += 1
+          const seen = activity.get(e.sessionId) ?? {}
+          activity.set(e.sessionId, { seenAt: now, failedAt: isFailure(e) ? now : seen.failedAt })
+        }
+        renderActivity()
+      }
+
+      const emptyDetail = () => [
+        el("div", { class: "empty" }, el("div", { id: "scene" }), el("div", { id: "sceneText" }), el("div", {}, t("selectEvent"))),
+      ]
+      const renderScene = () => {
+        if (!$("scene")) return
+        const s = state.sessions.find((x) => x.id === state.session)
+        const mood = state.connected === false ? "lost" : s ? moodOf(s) : "awake"
+        const text = mood !== "lost" && !s ? "sceneNone" : `scene${mood[0].toUpperCase()}${mood.slice(1)}`
+        $("scene").className = `cat ${mood}`
+        $("sceneText").textContent = t(text)
+      }
+      const renderActivity = () => {
+        for (const s of state.sessions) {
+          const row = sessionRows.get(s.id)
+          if (!row) continue
+          row.cat.className = `cat ${moodOf(s)}`
+          row.events.textContent = s.events
+        }
+        renderScene()
+      }
+
+      // "09:11", with the date when not today and seconds when two sessions would read the same.
+      const startedAt = (s, seconds) => {
         const d = new Date(s.startedAt ?? s.updatedAt)
         const time = `${pad(d.getHours())}:${pad(d.getMinutes())}${seconds ? `:${pad(d.getSeconds())}` : ""}`
-        const day = d.toDateString() === new Date().toDateString() ? "" : `${d.toLocaleDateString(undefined, { month: "short", day: "numeric" })} `
-        return [s.app, s.platform, day + time].filter(Boolean).join(" · ")
+        const day = d.toDateString() === new Date().toDateString() ? "" : `${d.toLocaleDateString(language, { month: "short", day: "numeric" })} `
+        return day + time
       }
-      const sessionLabels = (sessions) => {
-        const short = new Map(sessions.map((s) => [s.id, startedLabel(s, false)]))
-        const seen = new Map()
-        for (const label of short.values()) seen.set(label, (seen.get(label) ?? 0) + 1)
-        return new Map(sessions.map((s) => [s.id, s.name || (seen.get(short.get(s.id)) > 1 ? startedLabel(s, true) : short.get(s.id))]))
+      const defaultName = (s, seconds) => [s.app, s.platform, startedAt(s, seconds)].filter(Boolean).join(" · ")
+      const needsSeconds = (s) => state.sessions.some((x) => x !== s && defaultName(x, false) === defaultName(s, false))
+
+      const sessionRows = new Map()
+      const newSessionRow = (id) => {
+        const row = { cat: el("span", { class: "cat" }), name: el("b"), about: el("small"), events: el("span", { class: "events" }) }
+        row.button = el("button", { class: "session", onclick: () => openSession(id) }, row.cat, el("span", {}, row.name, row.about), row.events)
+        return row
       }
 
-      // Live only keeps the session being shown, so the picker never hides what is on screen.
-      const renderSessionPicker = (current) => {
-        const labels = sessionLabels(state.sessions)
-        const shown = state.liveOnly ? state.sessions.filter((s) => s.live || s.id === current) : state.sessions
-        const select = $("session")
-        select.replaceChildren(
-          ...shown.map((s) => el("option", { value: s.id, title: s.id }, `${s.live ? "● " : ""}${labels.get(s.id)} · ${s.events} ${s.events === 1 ? "event" : "events"}`))
-        )
-        if (!shown.length) select.append(el("option", { value: "" }, state.sessions.length ? "no live sessions" : "no sessions yet"))
-        select.value = current
-        $("sessionId").textContent = current
-        $("rename").disabled = !current
+      // Live only keeps the session being shown, so the list never hides what is on screen.
+      // Rows are kept between renders, so a cat does not start over and the focus stays.
+      const renderSessions = () => {
+        const shown = state.liveOnly ? state.sessions.filter((s) => s.live || s.id === state.session) : state.sessions
+        const rows = shown.map((s) => {
+          if (!sessionRows.has(s.id)) sessionRows.set(s.id, newSessionRow(s.id))
+          const row = sessionRows.get(s.id)
+          const time = startedAt(s, needsSeconds(s))
+          row.name.textContent = s.name || s.app || s.id
+          row.about.textContent = [s.platform, time, s.name && s.app].filter(Boolean).join(" · ")
+          const mood = t(s.live ? "live" : "sceneAsleep")
+          row.button.title = `${s.name || s.app || s.id}\n${row.about.textContent}\n${t("events", s.events)} · ${mood}`
+          row.button.setAttribute("aria-label", row.button.title.replaceAll("\n", ", "))
+          row.button.setAttribute("aria-current", String(s.id === state.session))
+          return row.button
+        })
+        for (const id of sessionRows.keys()) if (!state.sessions.some((s) => s.id === id)) sessionRows.delete(id)
+        if (!rows.length) rows.push(el("div", { class: "empty" }, t(state.sessions.length ? "noLiveSessions" : "noSessions")))
+        const list = $("sessions")
+        if (rows.length !== list.children.length || rows.some((node, i) => node !== list.children[i])) list.replaceChildren(...rows)
+        const current = state.sessions.find((s) => s.id === state.session)
+        $("sessionTitle").textContent = current ? current.name || defaultName(current, needsSeconds(current)) : ""
+        $("sessionTitle").hidden = $("rename").hidden = $("copyId").hidden = !current || !$("sessionName").hidden
+        $("copyId").title = current ? t("copyIdHint", current.id) : ""
+        renderActivity()
       }
 
       const loadSessions = async (keep) => {
         state.sessions = await (await fetch(withToken("/api/sessions"))).json()
         const fallback = (state.liveOnly && state.sessions.find((s) => s.live)) || state.sessions[0]
         const wanted = keep && state.sessions.some((s) => s.id === keep) ? keep : fallback?.id ?? ""
-        renderSessionPicker(wanted)
-        if (wanted !== state.session) await openSession(wanted)
+        if (wanted !== state.session || !wanted) await openSession(wanted)
+        else renderSessions()
+      }
+
+      // Shows a short answer in place of a label, then puts the label back.
+      const flash = (node, text) => {
+        node.textContent = text
+        setTimeout(relabel, 3000)
       }
 
       const startRename = () => {
@@ -701,9 +1032,9 @@
         if (!s) return
         const input = $("sessionName")
         input.value = s.name ?? ""
-        input.placeholder = startedLabel(s, false)
-        $("session").hidden = $("rename").hidden = true
+        input.placeholder = defaultName(s, false)
         input.hidden = false
+        renderSessions()
         input.focus()
         input.select()
       }
@@ -712,7 +1043,7 @@
         const input = $("sessionName")
         if (input.hidden) return
         input.hidden = true
-        $("session").hidden = $("rename").hidden = false
+        renderSessions()
         if (!save) return
         const response = await fetch(withToken(`/api/sessions/${encodeURIComponent(state.session)}`), {
           method: "PATCH",
@@ -720,10 +1051,9 @@
           body: JSON.stringify({ name: input.value }),
         })
         if (!response.ok) {
-          const button = $("rename")
-          button.textContent = "Rename failed"
-          button.title = await response.text()
-          setTimeout(() => (button.textContent = "Rename"), 3000)
+          $("rename").title = await response.text()
+          flash($("sessionTitle"), t("renameFailed"))
+          return
         }
         await loadSessions(state.session)
       }
@@ -747,44 +1077,48 @@
           if (!response.ok) kept += 1
         }
         await loadSessions(state.session)
-        $("deleteOld").textContent = kept ? `${kept} still connected, kept` : "Delete old sessions"
-        if (kept) setTimeout(() => ($("deleteOld").textContent = "Delete old sessions"), 3000)
+        flash($("deleteOld"), kept ? t("deleteKept", kept) : t("deleteOld"))
       }
 
       const openSession = async (id) => {
         state.session = id
         state.selected = null
-        $("sessionId").textContent = id
+        renderSessions()
         state.events = id ? await (await fetch(withToken(`/api/sessions/${encodeURIComponent(id)}/events`))).json() : []
         state.events.sort(byTime)
         history.replaceState(null, "", withToken(id ? `/?session=${encodeURIComponent(id)}` : "/"))
-        $("detail").replaceChildren(el("div", { class: "empty" }, "Select an event."))
+        $("detail").replaceChildren(...emptyDetail())
+        renderScene()
         render()
         scrollToNewest()
+      }
+
+      const renderConnection = () => {
+        $("dot").classList.toggle("on", state.connected === true)
+        $("liveText").textContent = t(state.connected === null ? "offline" : state.connected ? "live" : "reconnecting")
+        renderScene()
       }
 
       const connectLive = () => {
         const socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${withToken("/live")}`)
         socket.onopen = () => {
-          $("dot").classList.add("on")
-          $("liveText").textContent = "live"
+          state.connected = true
+          renderConnection()
         }
         socket.onclose = () => {
-          $("dot").classList.remove("on")
-          $("liveText").textContent = "reconnecting"
+          state.connected = false
+          renderConnection()
           setTimeout(connectLive, 1500)
         }
         socket.onmessage = async (message) => {
           const data = JSON.parse(message.data)
           if (data.t === "session") {
             await loadSessions(state.session)
-            if (shouldFollow(data.sessionId)) {
-              $("session").value = data.sessionId
-              await openSession(data.sessionId)
-            }
+            if (shouldFollow(data.sessionId)) await openSession(data.sessionId)
           } else if (data.t === "events") {
             const mine = data.events.filter((e) => e.sessionId === state.session)
             if (mine.length) append(mine)
+            noteActivity(data.events)
           } else if (data.t === "sessions") {
             await loadSessions(state.session)
           } else if (data.t === "lagged") {
@@ -793,14 +1127,16 @@
         }
       }
 
-      $("session").addEventListener("change", (event) => openSession(event.target.value))
       $("rename").addEventListener("click", startRename)
       $("sessionName").addEventListener("keydown", (event) => {
         if (event.key === "Enter") finishRename(true)
         else if (event.key === "Escape") finishRename(false)
       })
+      $("copyId").addEventListener("click", () => {
+        navigator.clipboard?.writeText(state.session)
+        flash($("sessionTitle"), t("copied"))
+      })
       $("sessionName").addEventListener("blur", () => finishRename(true))
-      renderOrder()
       $("order").addEventListener("click", () => {
         state.newestFirst = !state.newestFirst
         localStorage.setItem(ORDER_KEY, state.newestFirst ? "newest" : "oldest")
@@ -814,7 +1150,7 @@
       $("liveOnly").addEventListener("change", (event) => {
         state.liveOnly = event.target.checked
         localStorage.setItem(LIVE_ONLY_KEY, String(state.liveOnly))
-        renderSessionPicker(state.session)
+        renderSessions()
       })
       $("types").addEventListener("click", (event) => {
         const button = event.target.closest("button")
@@ -845,26 +1181,26 @@
         if (!count) return
         if (button.dataset.armed === undefined) {
           button.dataset.armed = ""
-          button.textContent = `Delete ${count} older? Click again`
+          button.textContent = t("deleteConfirm", count)
           setTimeout(() => {
             if (button.dataset.armed === undefined) return
             delete button.dataset.armed
-            button.textContent = "Delete old sessions"
+            button.textContent = t("deleteOld")
           }, 4000)
           return
         }
         delete button.dataset.armed
-        button.textContent = "Deleting..."
+        button.textContent = t("deleting")
         deleteOldSessions()
       })
       $("pause").addEventListener("click", (event) => {
         state.paused = !state.paused
         event.target.setAttribute("aria-pressed", String(state.paused))
-        event.target.textContent = state.paused ? "Resume" : "Pause"
+        event.target.textContent = t(state.paused ? "resume" : "pause")
         if (!state.paused) render()
       })
       document.addEventListener("keydown", (event) => {
-        if (event.target.matches("input, select") || !state.selected) return
+        if (event.target.matches("input, select") || $("settings").open || !state.selected) return
         if (event.key !== "ArrowDown" && event.key !== "ArrowUp" && event.key !== "j" && event.key !== "k") return
         const rows = [...document.querySelectorAll("tbody tr")]
         const index = rows.findIndex((tr) => tr.dataset.id === state.selected)
@@ -876,27 +1212,98 @@
         }
       })
 
+      const renderUpdate = () => {
+        if (!state.update) return
+        $("updates").textContent = t("updateTo", state.update)
+        $("updateText").textContent = t("updateReady", state.update)
+      }
+
+      // Labels that change with the language or with what the app is doing.
+      const relabel = () => {
+        const isRail = document.documentElement.hasAttribute("data-rail")
+        $("collapse").title = t(isRail ? "expand" : "collapse")
+        $("collapse").setAttribute("aria-label", $("collapse").title)
+        $("collapse").setAttribute("aria-expanded", String(!isRail))
+        $("rename").title = t("renameHint")
+        $("pause").textContent = t(state.paused ? "resume" : "pause")
+        if ($("deleteOld").dataset.armed === undefined) $("deleteOld").textContent = t("deleteOld")
+        $("version").textContent = state.version && t("version", state.version)
+        renderOrder()
+        renderSessions()
+        renderConnection()
+        renderUpdate()
+      }
+
+      const applyLanguage = () => {
+        document.documentElement.lang = language
+        for (const node of document.querySelectorAll("[data-t]")) node.textContent = t(node.dataset.t)
+        for (const node of document.querySelectorAll("[data-t-title]")) node.title = t(node.dataset.tTitle)
+        for (const node of document.querySelectorAll("[data-t-label]")) node.setAttribute("aria-label", t(node.dataset.tLabel))
+        for (const node of document.querySelectorAll("[data-t-placeholder]")) node.placeholder = t(node.dataset.tPlaceholder)
+        renderThemes()
+        render()
+        select(state.selected)
+        relabel()
+      }
+
+      const renderThemes = () => {
+        const chosen = localStorage.getItem(THEME_KEY) ?? "system"
+        const choice = ([id, name]) => {
+          const input = el("input", { type: "radio", name: "theme", value: id })
+          input.checked = id === chosen
+          const swatch = el("span", id === "system" ? { class: "swatch system" } : { class: "swatch", "data-theme": id })
+          return el("label", {}, input, swatch, name)
+        }
+        $("themes").replaceChildren(...Object.entries(t("themes")).map(choice))
+      }
+
+      $("themes").addEventListener("change", (event) => {
+        localStorage.setItem(THEME_KEY, event.target.value)
+        applyTheme()
+      })
+      $("language").value = language
+      $("language").addEventListener("change", (event) => {
+        language = event.target.value
+        localStorage.setItem(LANGUAGE_KEY, language)
+        applyLanguage()
+      })
+      $("openSettings").addEventListener("click", () => $("settings").showModal())
+      $("closeSettings").addEventListener("click", () => $("settings").close())
+      // The dialog has no padding, so a click on the dialog itself is a click on its backdrop.
+      $("settings").addEventListener("click", (event) => { if (event.target === $("settings")) $("settings").close() })
+
+      // A narrow window has no room for names, so it always gets the small sidebar.
+      const narrow = matchMedia("(max-width: 900px)")
+      const applySidebar = () => {
+        document.documentElement.toggleAttribute("data-rail", narrow.matches || localStorage.getItem(RAIL_KEY) === "rail")
+        $("collapse").hidden = narrow.matches
+        relabel()
+      }
+      narrow.addEventListener("change", applySidebar)
+      $("collapse").addEventListener("click", () => {
+        const isRail = document.documentElement.hasAttribute("data-rail")
+        localStorage.setItem(RAIL_KEY, isRail ? "full" : "rail")
+        applySidebar()
+      })
+
       const UPDATE_CHECK_MS = 60 * 60 * 1000
 
-      // Only the macOS app can update itself, so a browser shows no Updates button.
+      // Only the macOS app can update itself, so a browser offers no update.
       const watchUpdates = (invoke) => {
-        const button = $("updates")
         const notice = $("updateNotice")
         const openPrompt = () => {
           notice.hidden = true
           invoke("check_for_updates")
         }
-        button.hidden = false
-        button.addEventListener("click", openPrompt)
-        $("updateNow").addEventListener("click", openPrompt)
+        $("checkUpdates").hidden = false
+        for (const id of ["checkUpdates", "updates", "updateNow"]) $(id).addEventListener("click", openPrompt)
         $("updateLater").addEventListener("click", () => { notice.hidden = true })
         const look = async () => {
           const version = await invoke("available_update")
-          if (!version || version === button.dataset.version) return
-          button.dataset.version = version
-          button.textContent = `Update to ${version}`
-          $("updateText").textContent = `Wiretrace ${version} is available`
-          notice.hidden = false
+          if (!version || version === state.update) return
+          state.update = version
+          renderUpdate()
+          $("updates").hidden = notice.hidden = false
         }
         look()
         setInterval(look, UPDATE_CHECK_MS)
@@ -923,12 +1330,11 @@
         }
         splash.addEventListener("click", skip)
         document.addEventListener("keydown", skip, { once: true })
-        cat.style.backgroundImage = `url("${withToken("/cat.png")}")`
         splash.hidden = false
         const play = async (frames) => {
           for (const [frame, ms] of frames) {
             if (skipped) return
-            cat.style.backgroundPositionX = `${frame * 20}%`
+            cat.style.backgroundPositionX = `${(frame / 15) * 100}%`
             await new Promise((resolve) => setTimeout(resolve, ms))
           }
         }
@@ -940,6 +1346,18 @@
         setTimeout(() => { splash.hidden = true }, 250)
       }
 
+      const loadVersion = async () => {
+        state.version = (await (await fetch(withToken("/api/version"))).json()).version
+        relabel()
+      }
+
+      document.documentElement.style.setProperty("--cat", `url("${new URL(withToken("/cat.png"), location.href)}")`)
+      for (const image of document.querySelectorAll(".logo")) image.src = withToken("/logo.svg")
+      document.head.append(el("link", { rel: "icon", href: withToken("/logo.svg") }))
+      applyLanguage()
+      applySidebar()
+      setInterval(renderActivity, 1000)
+      loadVersion()
       const loading = loadSessions(new URLSearchParams(location.search).get("session"))
       loading.then(connectLive)
       playSplash(loading)

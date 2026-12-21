@@ -24,9 +24,10 @@ use crate::store::{self, DataDir, SessionSummary, SessionWriter};
 pub const DEFAULT_PORT: u16 = 8099;
 pub const BONJOUR_TYPE: &str = "_wiretrace._tcp.local.";
 const UI_HTML: &str = include_str!("ui.html");
-/// Six 54x30 frames side by side: asleep, breathing in, blinking, then awake with the tail up,
-/// halfway and down.
+/// Sixteen 40x30 frames side by side: asleep (2), blinking, awake with the tail up, halfway and
+/// down, running (6), lost (2) and startled (2).
 const CAT_PNG: &[u8] = include_bytes!("cat.png");
+const LOGO_SVG: &str = include_str!("../../../docs/images/logo.svg");
 const DEFAULT_EVENT_LIMIT: usize = 5000;
 
 #[derive(Debug, Clone)]
@@ -101,7 +102,12 @@ pub fn router(state: Arc<HubState>) -> Router {
             "/cat.png",
             get(|| async { ([(header::CONTENT_TYPE, "image/png")], CAT_PNG) }),
         )
+        .route(
+            "/logo.svg",
+            get(|| async { ([(header::CONTENT_TYPE, "image/svg+xml")], LOGO_SVG) }),
+        )
         .route("/live", get(live))
+        .route("/api/version", get(api_version))
         .route("/api/sessions", get(api_sessions))
         .route(
             "/api/sessions/{id}",
@@ -420,6 +426,10 @@ struct HubSession {
     #[serde(flatten)]
     summary: SessionSummary,
     live: bool,
+}
+
+async fn api_version() -> Response {
+    axum::Json(json!({ "version": env!("CARGO_PKG_VERSION") })).into_response()
 }
 
 async fn api_sessions(State(state): State<Arc<HubState>>) -> Result<Response, ApiError> {

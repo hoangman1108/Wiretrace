@@ -1,8 +1,13 @@
 {
   "identifier": "hub-page",
-  "description": "Lets the hub's page in the app window look for an update and open the update prompt",
+  "description": "Lets the hub's page in the app window look for an update, open the update prompt and move the window",
   "windows": ["main"],
   "local": false,
   "remote": { "urls": ["http://127.0.0.1:*"] },
-  "permissions": ["allow-available-update", "allow-check-for-updates"]
+  "permissions": [
+    "allow-available-update",
+    "allow-check-for-updates",
+    "core:window:allow-start-dragging",
+    "core:window:allow-internal-toggle-maximize"
+  ]
 }
