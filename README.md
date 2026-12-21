@@ -134,6 +134,10 @@ Applications. The app is not notarized, so macOS blocks the first launch: open i
 System Settings > Privacy & Security and click Open Anyway. Opening it starts the hub and shows
 the UI in its own window.
 
+Wiretrace looks for a new version each time it starts and offers to install it and restart. To
+look yourself, use Check for Updates… in the app menu or the menu bar icon. Version 0.1.0 cannot
+update itself; download the DMG once more to move off it.
+
 To build it yourself you need Rust (stable) and [Bun](https://bun.sh), plus the Tauri CLI:
 
 ```bash
@@ -223,6 +227,21 @@ Sessions go to `~/.wiretrace/sessions/` (`--dir` or `WIRETRACE_DIR` to change).
 Closing the window keeps the hub running behind the menu bar icon; Quit from that icon stops
 it. If a hub already runs on the port (for example `bun run hub`), the app shows that one
 instead of starting another.
+
+</details>
+
+<details>
+<summary><b>Release a new version</b></summary>
+
+Raise `version` in `Cargo.toml`, merge it, then run this from a clean checkout of `master`:
+
+```bash
+scripts/release.sh
+```
+
+It uploads a draft release with the DMG, the signed update and `latest.json`. Installed apps see
+the update once the draft is published. The update is signed with `~/.tauri/wiretrace.key`; if that
+key is lost, installed apps cannot update anymore, so keep a backup.
 
 </details>
 
