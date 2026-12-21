@@ -9,7 +9,10 @@ publish.workspace = true
 [dependencies]
 wiretrace = { path = "../wiretrace" }
 anyhow = "1.0.105"
+serde_json.workspace = true
 tauri = { version = "2.13.0", features = ["tray-icon", "image-png"] }
+tauri-plugin-dialog = "2.9.0"
+tauri-plugin-updater = "2.14.1"
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 

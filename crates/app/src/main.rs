@@ -1,6 +1,8 @@
 //! Wiretrace for macOS: runs the hub in-process and shows its web UI in a window. Closing the
 //! window keeps the hub running in the menu bar; Quit stops it.
 
+mod updates;
+
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpStream};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -9,12 +11,13 @@ use anyhow::{Context, Result, bail};
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
-use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent, Wry};
 use tracing_subscriber::EnvFilter;
 use wiretrace::hub::{self, DEFAULT_PORT, HubOptions};
 use wiretrace::store::DataDir;
 
 const WINDOW: &str = "main";
+const CHECK_FOR_UPDATES: &str = "check-for-updates";
 const HUB_START_TIMEOUT: Duration = Duration::from_secs(5);
 
 fn main() -> Result<()> {
@@ -31,11 +34,16 @@ fn main() -> Result<()> {
     let dir = DataDir::resolve(std::env::var_os("WIRETRACE_DIR").map(PathBuf::from))?;
 
     let app = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .menu(app_menu)
+        .on_menu_event(|app, event| on_menu_event(app, event.id().as_ref()))
         .setup(move |app| {
             start_hub(port, dir);
             wait_for_hub(port)?;
             open_window(app.handle(), port)?;
             add_tray(app.handle())?;
+            updates::check_at_launch(app.handle());
             Ok(())
         })
         .build(tauri::generate_context!())
@@ -100,19 +108,42 @@ fn open_window(app: &AppHandle, port: u16) -> Result<()> {
     Ok(())
 }
 
+/// The default macOS menu, with "Check for Updates…" under "About Wiretrace".
+fn app_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
+    let menu = Menu::default(app)?;
+    if let Some(first) = menu.items()?.first().and_then(|item| item.as_submenu()) {
+        first.insert(&check_for_updates_item(app)?, 1)?;
+    }
+    Ok(menu)
+}
+
+fn check_for_updates_item(app: &AppHandle) -> tauri::Result<MenuItem<Wry>> {
+    MenuItem::with_id(
+        app,
+        CHECK_FOR_UPDATES,
+        "Check for Updates…",
+        true,
+        None::<&str>,
+    )
+}
+
+fn on_menu_event(app: &AppHandle, id: &str) {
+    match id {
+        "open" => show_window(app),
+        CHECK_FOR_UPDATES => updates::check_on_request(app),
+        "quit" => app.exit(0),
+        _ => {}
+    }
+}
+
 fn add_tray(app: &AppHandle) -> Result<()> {
     let open = MenuItem::with_id(app, "open", "Open Wiretrace", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &quit])?;
+    let menu = Menu::with_items(app, &[&open, &check_for_updates_item(app)?, &quit])?;
     TrayIconBuilder::with_id("tray")
         .icon_templated(Image::from_bytes(include_bytes!("../icons/tray.png"))?)
         .tooltip("Wiretrace")
         .menu(&menu)
-        .on_menu_event(|app, event| match event.id().as_ref() {
-            "open" => show_window(app),
-            "quit" => app.exit(0),
-            _ => {}
-        })
         .build(app)?;
     Ok(())
 }
