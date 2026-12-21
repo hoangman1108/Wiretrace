@@ -5459,7 +5459,7 @@ dependencies = [
 
 [[package]]
 name = "wiretrace"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "anyhow",
  "axum",
@@ -5482,7 +5482,7 @@ dependencies = [
 
 [[package]]
 name = "wiretrace-app"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "anyhow",
  "serde_json",
@@ -5497,7 +5497,7 @@ dependencies = [
 
 [[package]]
 name = "wiretrace-schema"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "serde",
  "serde_json",
