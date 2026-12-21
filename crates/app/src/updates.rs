@@ -15,18 +15,26 @@ use crate::{WINDOW, show_window};
 /// Set while a check or an install runs, so a second click cannot start another one.
 static BUSY: AtomicBool = AtomicBool::new(false);
 
-/// Asks to install a newer version if there is one. Says nothing otherwise, so starting
-/// offline shows no error.
-pub fn check_at_launch(app: &AppHandle) {
-    spawn_check(app, false);
+/// The version of the update there is, for the hub's page to announce.
+#[tauri::command]
+pub async fn available_update(app: AppHandle) -> Option<String> {
+    match find_update(&app).await {
+        Ok(update) => update.map(|update| update.version),
+        Err(error) => {
+            tracing::warn!("{error:#}");
+            None
+        }
+    }
 }
 
-/// Like [`check_at_launch`], but also reports "up to date" and failures.
-pub fn check_on_request(app: &AppHandle) {
-    spawn_check(app, true);
+/// [`prompt`], for the hub's page.
+#[tauri::command]
+pub async fn check_for_updates(app: AppHandle) {
+    prompt(&app);
 }
 
-fn spawn_check(app: &AppHandle, requested: bool) {
+/// Checks for an update and asks to install it, or says why there is none.
+pub fn prompt(app: &AppHandle) {
     if BUSY.swap(true, Ordering::AcqRel) {
         return;
     }
@@ -34,23 +42,20 @@ fn spawn_check(app: &AppHandle, requested: bool) {
     tauri::async_runtime::spawn(async move {
         match find_update(&app).await {
             Ok(Some(update)) => offer(&app, update).await,
-            Ok(None) if requested => {
+            Ok(None) => {
                 let version = &app.package_info().version;
                 let message = format!("Wiretrace {version} is the latest version.");
                 show(&app, "You're up to date", message, MessageDialogKind::Info);
             }
-            Ok(None) => {}
             Err(error) => {
                 tracing::warn!("{error:#}");
-                if requested {
-                    let message = format!("{error:#}");
-                    show(
-                        &app,
-                        "Update check failed",
-                        message,
-                        MessageDialogKind::Error,
-                    );
-                }
+                let message = format!("{error:#}");
+                show(
+                    &app,
+                    "Update check failed",
+                    message,
+                    MessageDialogKind::Error,
+                );
             }
         }
         BUSY.store(false, Ordering::Release);

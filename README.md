@@ -134,8 +134,9 @@ Applications. The app is not notarized, so macOS blocks the first launch: open i
 System Settings > Privacy & Security and click Open Anyway. Opening it starts the hub and shows
 the UI in its own window.
 
-Wiretrace looks for a new version each time it starts and offers to install it and restart. To
-look yourself, use Check for Updates… in the app menu or the menu bar icon. Version 0.1.0 cannot
+Wiretrace looks for a new version when it starts and every hour after that. When there is one, a
+notice shows up and the Updates button turns into "Update to <version>"; click either to install
+it and restart. Check for Updates… in the app menu and the menu bar icon does the same. Version 0.1.0 cannot
 update itself; download the DMG once more to move off it.
 
 To build it yourself you need Rust (stable) and [Bun](https://bun.sh), plus the Tauri CLI:
